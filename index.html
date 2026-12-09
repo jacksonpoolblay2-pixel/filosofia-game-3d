@@ -1,0 +1,3558 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>ARCHÉ: A ORIGEM DE TUDO — RPG 3D Filosófico</title>
+  <script src="https://cdn.tailwindcss.com"></script>
+  <script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Cinzel:wght@600;700;800&family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet">
+  <style>
+    :root {
+      --font-display: 'Cinzel', Georgia, serif;
+      --font-body: 'Inter', system-ui, -apple-system, sans-serif;
+      --gold: #e6b85c;
+      --gold-soft: rgba(230, 184, 92, 0.28);
+      --bronze: #8c5d2a;
+      --stone-bg: rgba(11, 16, 28, 0.82);
+      --stone-panel: rgba(18, 25, 42, 0.92);
+      --stone-border: rgba(218, 185, 118, 0.35);
+      --cyan: #58c7e8;
+      --emerald: #49c48d;
+      --crimson: #e06363;
+    }
+
+    * {
+      box-sizing: border-box;
+      margin: 0;
+      padding: 0;
+    }
+
+    html, body {
+      width: 100%;
+      height: 100%;
+      overflow: hidden;
+      background: #070b14;
+      color: #f3efe4;
+      font-family: var(--font-body);
+      user-select: none;
+    }
+
+    .font-greek {
+      font-family: var(--font-display);
+      letter-spacing: 0.06em;
+    }
+
+    #world-canvas {
+      position: fixed;
+      inset: 0;
+      width: 100%;
+      height: 100%;
+      display: block;
+      z-index: 1;
+    }
+
+    .greek-frame {
+      background: var(--stone-panel);
+      border: 1px solid var(--stone-border);
+      border-radius: 14px;
+      box-shadow: 0 18px 45px rgba(0, 0, 0, 0.55), inset 0 1px 0 rgba(255, 244, 214, 0.14);
+      backdrop-filter: blur(10px);
+    }
+
+    .greek-btn {
+      font-family: var(--font-display);
+      font-weight: 700;
+      font-size: 0.85rem;
+      letter-spacing: 0.08em;
+      text-transform: uppercase;
+      color: #f8f2e4;
+      background: linear-gradient(180deg, rgba(40, 52, 78, 0.95), rgba(21, 29, 46, 0.96));
+      border: 1px solid rgba(230, 184, 92, 0.48);
+      border-radius: 10px;
+      padding: 11px 18px;
+      cursor: pointer;
+      transition: transform 0.14s ease, border-color 0.14s ease, box-shadow 0.14s ease, filter 0.14s ease;
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      gap: 8px;
+    }
+
+    .greek-btn:hover:not(:disabled) {
+      transform: translateY(-2px);
+      border-color: #ffd985;
+      box-shadow: 0 6px 20px rgba(230, 184, 92, 0.22);
+      filter: brightness(1.08);
+    }
+
+    .greek-btn:active:not(:disabled) {
+      transform: translateY(0);
+    }
+
+    .greek-btn:disabled {
+      opacity: 0.42;
+      cursor: not-allowed;
+    }
+
+    .greek-btn.primary {
+      background: linear-gradient(180deg, #b6842c, #7d5414);
+      border-color: #ffd985;
+      color: #fffdf7;
+      box-shadow: 0 6px 24px rgba(182, 132, 44, 0.35);
+    }
+
+    .greek-btn.accent-cyan {
+      background: linear-gradient(180deg, #1d6b85, #124658);
+      border-color: #79dcf7;
+    }
+
+    .greek-btn.accent-emerald {
+      background: linear-gradient(180deg, #1f6f4e, #134832);
+      border-color: #74e2b3;
+    }
+
+    .greek-btn.small {
+      padding: 7px 12px;
+      font-size: 0.72rem;
+      border-radius: 8px;
+    }
+
+    .custom-scroll::-webkit-scrollbar {
+      width: 7px;
+      height: 7px;
+    }
+
+    .custom-scroll::-webkit-scrollbar-track {
+      background: rgba(10, 15, 28, 0.6);
+      border-radius: 8px;
+    }
+
+    .custom-scroll::-webkit-scrollbar-thumb {
+      background: rgba(230, 184, 92, 0.45);
+      border-radius: 8px;
+    }
+
+    .subtitles-bar {
+      position: fixed;
+      bottom: 18px;
+      left: 50%;
+      transform: translateX(-50%);
+      max-width: min(820px, 92vw);
+      background: rgba(6, 9, 18, 0.86);
+      border: 1px solid rgba(230, 184, 92, 0.4);
+      border-radius: 10px;
+      padding: 9px 18px;
+      font-size: 0.96rem;
+      color: #fff5dc;
+      text-align: center;
+      z-index: 45;
+      pointer-events: none;
+      opacity: 0;
+      transition: opacity 0.2s ease;
+    }
+
+    .subtitles-bar.visible {
+      opacity: 1;
+    }
+
+    @keyframes toastSlide {
+      0% { opacity: 0; transform: translateY(-10px); }
+      15% { opacity: 1; transform: translateY(0); }
+      85% { opacity: 1; transform: translateY(0); }
+      100% { opacity: 0; transform: translateY(-8px); }
+    }
+
+    .toast-item {
+      animation: toastSlide 3.3s ease forwards;
+    }
+  </style>
+</head>
+<body>
+  <canvas id="world-canvas"></canvas>
+
+  <div id="toast-stack" class="fixed top-4 right-4 z-50 flex flex-col gap-2 pointer-events-none max-w-sm"></div>
+
+  <div id="subtitles-bar" class="subtitles-bar"></div>
+
+  <section id="main-menu" class="fixed inset-0 z-30 flex items-center justify-between px-6 md:px-14 py-8 pointer-events-none" style="background: linear-gradient(90deg, rgba(6,10,19,0.88) 0%, rgba(6,10,19,0.52) 48%, rgba(6,10,19,0.14) 100%);">
+    <div class="pointer-events-auto max-w-lg w-full flex flex-col gap-5">
+      <div>
+        <div class="text-xs uppercase tracking-[0.26em] text-amber-300/90 font-semibold mb-2">
+          Grécia Antiga • RPG 3D de Exploração & Filosofia
+        </div>
+        <h1 class="font-greek text-4xl md:text-6xl font-extrabold text-amber-200 drop-shadow-[0_4px_20px_rgba(0,0,0,0.8)] leading-tight">
+          ARCHÉ
+        </h1>
+        <div class="font-greek text-base md:text-xl text-amber-100/90 tracking-[0.18em] mt-1">
+          A ORIGEM DE TUDO
+        </div>
+        <p class="text-sm text-stone-300/90 mt-3 leading-relaxed">
+          Viaje pelas terras onde nasceu a investigação racional do cosmos. Encontre os pensadores pré-socráticos, resolva enigmas na paisagem e enfrente o Caos na Biblioteca de Arché.
+        </p>
+      </div>
+
+      <div class="flex flex-col gap-2.5 max-w-sm">
+        <button id="btn-new-game" class="greek-btn primary justify-start px-5">
+          <span>I.</span> Novo Jogo
+        </button>
+        <button id="btn-continue-game" class="greek-btn accent-cyan justify-start px-5">
+          <span>II.</span> Continuar Jornada
+        </button>
+        <button id="btn-load-game" class="greek-btn justify-start px-5">
+          <span>III.</span> Carregar / Salvar Expedição
+        </button>
+        <button id="btn-menu-settings" class="greek-btn justify-start px-5">
+          <span>IV.</span> Configurações
+        </button>
+        <button id="btn-credits" class="greek-btn justify-start px-5">
+          <span>V.</span> Diário de Desenvolvimento & Créditos
+        </button>
+        <button id="btn-exit-menu" class="greek-btn justify-start px-5">
+          <span>VI.</span> Sair para Cena Livre
+        </button>
+      </div>
+
+      <div class="text-xs text-stone-400 flex flex-wrap gap-x-4 gap-y-1 pt-1">
+        <span>WASD / Setas: Mover & Nadar</span>
+        <span>Shift: Correr</span>
+        <span>Espaço: Pular</span>
+        <span>E: Interagir</span>
+        <span>Mouse: Girar Câmera</span>
+      </div>
+    </div>
+
+    <div class="hidden lg:flex flex-col gap-3 max-w-xs pointer-events-auto greek-frame p-4 text-xs text-stone-200">
+      <div class="font-greek text-amber-300 text-sm border-b border-amber-400/25 pb-2">
+        O FRAGMENTO DE ARCHÉ
+      </div>
+      <p class="leading-relaxed text-stone-300">
+        As narrativas míticas se entrelaçam enquanto <strong class="text-amber-200">O Caos</strong> corrói a memória da antiga biblioteca. Cada filósofo revela uma chave para compreender a natureza — da água de Tales ao vazio e aos átomos de Leucipo e Demócrito.
+      </p>
+      <div id="menu-save-status" class="text-[11px] text-amber-300/85 bg-black/35 rounded-lg p-2.5 border border-amber-400/20">
+        Verificando registro de expedição...
+      </div>
+    </div>
+  </section>
+
+  <div id="game-hud" class="hidden fixed inset-0 z-20 pointer-events-none p-3 md:p-5 flex flex-col justify-between">
+    <div class="flex items-start justify-between gap-3 flex-wrap">
+      <div class="pointer-events-auto greek-frame px-4 py-3 max-w-sm flex flex-col gap-1">
+        <div class="flex items-center gap-2 text-[11px] uppercase tracking-wider text-amber-300 font-semibold">
+          <span id="hud-region-name">Mileto</span>
+          <span>•</span>
+          <span id="hud-player-stats">Nv. 1 • 0 XP • 0 Sabedoria</span>
+          <span id="hud-swim-badge" class="hidden px-2 py-0.5 rounded bg-cyan-900/80 text-cyan-200 border border-cyan-400/40 text-[10px]">ÁGUA</span>
+        </div>
+        <div id="hud-quest-title" class="font-greek text-sm text-amber-100 font-bold">
+          Missão: O Porto Seco de Mileto
+        </div>
+        <div id="hud-quest-objective" class="text-xs text-stone-300">
+          Fale com Tales de Mileto próximo ao cais e alinhe os canais hidráulicos.
+        </div>
+        <div id="hud-quest-progress-wrap" class="w-full h-1.5 bg-slate-900 rounded-full overflow-hidden mt-1 border border-amber-300/20">
+          <div id="hud-quest-progress-bar" class="h-full bg-amber-400 transition-all duration-300" style="width: 0%;"></div>
+        </div>
+      </div>
+
+      <div class="pointer-events-auto greek-frame p-2.5 flex items-center gap-3">
+        <canvas id="minimap-canvas" width="142" height="142" class="rounded-lg bg-slate-950/95 border border-amber-300/40 shrink-0"></canvas>
+        <div class="text-[11px] flex flex-col gap-1 max-w-[185px]">
+          <div id="minimap-region-sub" class="font-greek text-[11px] text-amber-300 font-bold">MAPA DA REGIÃO</div>
+          <div class="flex items-center gap-1.5 text-stone-200">
+            <span class="w-2.5 h-2.5 rounded-full bg-white inline-block border border-amber-300"></span>
+            <span>Você (Aprendiz)</span>
+          </div>
+          <div class="flex items-center gap-1.5 text-cyan-200">
+            <span class="w-2.5 h-2.5 rounded-full bg-cyan-400 inline-block"></span>
+            <span>Filósofos / Moradores</span>
+          </div>
+          <div class="flex items-center gap-1.5 text-amber-200">
+            <span class="w-2.5 h-2.5 rounded-full bg-amber-400 inline-block"></span>
+            <span>Enigmas & Mecanismos</span>
+          </div>
+          <div class="flex items-center gap-1.5 text-emerald-200">
+            <span class="w-2.5 h-2.5 rotate-45 bg-emerald-400 inline-block"></span>
+            <span>Relíquias & Manuscritos</span>
+          </div>
+          <div id="minimap-hint" class="text-[10px] text-stone-400 leading-tight pt-0.5 border-t border-amber-300/15">
+            Norte (N) no topo do radar.
+          </div>
+        </div>
+      </div>
+
+      <div class="pointer-events-auto flex items-center gap-2 flex-wrap">
+        <button id="hud-btn-journal" class="greek-btn small accent-cyan">Diário Filosófico</button>
+        <button id="hud-btn-inventory" class="greek-btn small">Inventário</button>
+        <button id="hud-btn-quests" class="greek-btn small">Missões</button>
+        <button id="hud-btn-travel" class="greek-btn small accent-emerald">Viajar</button>
+        <button id="hud-btn-pause" class="greek-btn small">Pausa</button>
+      </div>
+    </div>
+
+    <div id="interaction-prompt" class="hidden self-center mb-2 greek-frame px-4 py-2 text-sm text-amber-100 flex items-center gap-2.5 border-amber-300/60">
+      <span class="px-2 py-0.5 rounded bg-amber-500/25 border border-amber-300 font-greek text-xs text-amber-200 font-bold">E</span>
+      <span id="interaction-prompt-text">Interagir</span>
+    </div>
+
+    <div class="flex items-end justify-end gap-3">
+      <div class="hidden md:flex greek-frame px-3.5 py-2 text-[11px] text-stone-300 gap-3">
+        <span><strong class="text-amber-300">WASD</strong> Mover</span>
+        <span><strong class="text-amber-300">Espaço</strong> Pular</span>
+        <span><strong class="text-amber-300">E</strong> Interagir</span>
+        <span><strong class="text-amber-300">J</strong> Diário</span>
+        <span><strong class="text-amber-300">I</strong> Inventário</span>
+        <span><strong class="text-amber-300">Esc</strong> Pausa</span>
+      </div>
+    </div>
+  </div>
+
+  <div id="modal-dialogue" class="hidden fixed inset-0 z-40 flex items-end justify-center p-4 md:p-8" style="background: rgba(4, 7, 14, 0.55);">
+    <div class="greek-frame max-w-3xl w-full p-5 md:p-6 flex flex-col gap-4">
+      <div class="flex items-start justify-between gap-4 border-b border-amber-300/25 pb-3">
+        <div class="flex items-center gap-3.5">
+          <div id="dialogue-portrait" class="w-14 h-14 rounded-xl bg-amber-500/15 border border-amber-300/50 flex items-center justify-center font-greek text-xl text-amber-200 shrink-0">
+            Φ
+          </div>
+          <div>
+            <div id="dialogue-speaker" class="font-greek text-lg text-amber-200 font-bold">Tales de Mileto</div>
+            <div id="dialogue-role" class="text-xs text-cyan-300/90">Filósofo Pré-Socrático • Mileto</div>
+          </div>
+        </div>
+        <button id="dialogue-close-btn" class="greek-btn small">Fechar</button>
+      </div>
+
+      <div id="dialogue-text" class="text-base text-stone-100 leading-relaxed min-h-[72px]"></div>
+
+      <div id="dialogue-choices" class="flex flex-col gap-2"></div>
+    </div>
+  </div>
+
+  <div id="modal-puzzle" class="hidden fixed inset-0 z-40 flex items-center justify-center p-4" style="background: rgba(4, 7, 14, 0.78);">
+    <div id="puzzle-content" class="greek-frame max-w-2xl w-full p-6 flex flex-col gap-4 max-h-[88vh] overflow-y-auto custom-scroll"></div>
+  </div>
+
+  <div id="modal-overlay" class="hidden fixed inset-0 z-40 flex items-center justify-center p-4" style="background: rgba(4, 7, 14, 0.78);">
+    <div id="modal-panel" class="greek-frame max-w-4xl w-full max-h-[88vh] flex flex-col overflow-hidden">
+      <div class="flex items-center justify-between px-6 py-4 border-b border-amber-300/25 bg-black/25">
+        <h2 id="modal-title" class="font-greek text-lg md:text-xl text-amber-200 font-bold">Título</h2>
+        <button id="modal-close" class="greek-btn small">Fechar</button>
+      </div>
+      <div id="modal-body" class="p-6 overflow-y-auto custom-scroll flex-1"></div>
+    </div>
+  </div>
+
+  <div id="modal-ending" class="hidden fixed inset-0 z-50 flex items-center justify-center p-4" style="background: radial-gradient(circle at center, rgba(28, 38, 66, 0.92), rgba(4, 7, 15, 0.97));">
+    <div class="greek-frame max-w-2xl w-full p-7 md:p-9 text-center flex flex-col gap-5 border-amber-300/60">
+      <div class="text-xs uppercase tracking-[0.28em] text-amber-300 font-semibold">
+        A Biblioteca de Arché — Desfecho da Jornada
+      </div>
+      <h2 class="font-greek text-2xl md:text-3xl text-amber-200 font-bold">
+        A Harmonia Entre as Perguntas
+      </h2>
+      <p class="text-sm md:text-base text-stone-200 leading-relaxed">
+        O Caos recua diante da investigação lúcida. Você reuniu as perspectivas de pensadores que buscaram na natureza, na medida, na mudança, na razão e na matéria os fundamentos da realidade.
+      </p>
+      <blockquote class="font-greek text-base md:text-lg text-amber-300 italic border-y border-amber-300/30 py-4 px-2 leading-relaxed">
+        “Talvez a grande descoberta não seja encontrar uma resposta definitiva, mas aprender a fazer perguntas melhores.”
+      </blockquote>
+      <div id="ending-summary" class="grid grid-cols-3 gap-3 text-xs bg-black/35 rounded-xl p-3.5 border border-amber-300/20"></div>
+      <div class="flex flex-wrap justify-center gap-3 pt-2">
+        <button id="ending-continue-explore" class="greek-btn accent-cyan">Continuar Explorando</button>
+        <button id="ending-to-menu" class="greek-btn primary">Voltar ao Menu Principal</button>
+      </div>
+    </div>
+  </div>
+
+  <script>
+    class SoundEngine {
+      constructor() {
+        this.ctx = null;
+        this.masterGain = null;
+        this.musicGain = null;
+        this.ambientGain = null;
+        this.sfxGain = null;
+        this.enabled = true;
+        this.volumes = { master: 0.75, music: 0.45, ambient: 0.5, sfx: 0.8 };
+        this.currentRegion = 'mileto';
+        this.musicTimer = null;
+        this.stepCounter = 0;
+        this.ambientNoiseNode = null;
+        this.ambientFilter = null;
+        this.voiceTimer = null;
+      }
+
+      init() {
+        if (this.ctx) {
+          if (this.ctx.state === 'suspended') this.ctx.resume().catch(() => {});
+          return;
+        }
+        try {
+          const AudioCtx = window.AudioContext || window.webkitAudioContext;
+          if (!AudioCtx) return;
+          this.ctx = new AudioCtx();
+          this.masterGain = this.ctx.createGain();
+          this.musicGain = this.ctx.createGain();
+          this.ambientGain = this.ctx.createGain();
+          this.sfxGain = this.ctx.createGain();
+
+          this.musicGain.connect(this.masterGain);
+          this.ambientGain.connect(this.masterGain);
+          this.sfxGain.connect(this.masterGain);
+          this.masterGain.connect(this.ctx.destination);
+
+          this.applyVolumes();
+          this.setupAmbientLoop();
+          this.startLyreArpeggio();
+        } catch (err) {
+          console.warn('Áudio indisponível:', err);
+        }
+      }
+
+      applyVolumes() {
+        if (!this.ctx) return;
+        const m = this.enabled ? this.volumes.master : 0;
+        this.masterGain.gain.setTargetAtTime(m, this.ctx.currentTime, 0.04);
+        this.musicGain.gain.setTargetAtTime(this.volumes.music, this.ctx.currentTime, 0.04);
+        this.ambientGain.gain.setTargetAtTime(this.volumes.ambient, this.ctx.currentTime, 0.04);
+        this.sfxGain.gain.setTargetAtTime(this.volumes.sfx, this.ctx.currentTime, 0.04);
+      }
+
+      setRegionAmbiance(regionId) {
+        this.currentRegion = regionId;
+        if (!this.ctx || !this.ambientFilter) return;
+        const now = this.ctx.currentTime;
+        if (regionId === 'mileto' || regionId === 'arquipelago') {
+          this.ambientFilter.type = 'lowpass';
+          this.ambientFilter.frequency.setTargetAtTime(340, now, 0.5);
+        } else if (regionId === 'vento') {
+          this.ambientFilter.type = 'bandpass';
+          this.ambientFilter.frequency.setTargetAtTime(620, now, 0.5);
+        } else if (regionId === 'transformacoes') {
+          this.ambientFilter.type = 'lowpass';
+          this.ambientFilter.frequency.setTargetAtTime(220, now, 0.5);
+        } else if (regionId === 'templo_ser') {
+          this.ambientFilter.type = 'lowpass';
+          this.ambientFilter.frequency.setTargetAtTime(160, now, 0.5);
+        } else {
+          this.ambientFilter.type = 'bandpass';
+          this.ambientFilter.frequency.setTargetAtTime(420, now, 0.5);
+        }
+      }
+
+      setupAmbientLoop() {
+        if (!this.ctx) return;
+        const bufferSize = this.ctx.sampleRate * 2;
+        const noiseBuffer = this.ctx.createBuffer(1, bufferSize, this.ctx.sampleRate);
+        const data = noiseBuffer.getChannelData(0);
+        let lastOut = 0;
+        for (let i = 0; i < bufferSize; i++) {
+          const white = Math.random() * 2 - 1;
+          data[i] = (lastOut + 0.02 * white) / 1.02;
+          lastOut = data[i];
+          data[i] *= 1.8;
+        }
+
+        const source = this.ctx.createBufferSource();
+        source.buffer = noiseBuffer;
+        source.loop = true;
+
+        this.ambientFilter = this.ctx.createBiquadFilter();
+        this.ambientFilter.type = 'lowpass';
+        this.ambientFilter.frequency.value = 320;
+
+        const envGain = this.ctx.createGain();
+        envGain.gain.value = 0.14;
+
+        source.connect(this.ambientFilter);
+        this.ambientFilter.connect(envGain);
+        envGain.connect(this.ambientGain);
+        source.start();
+        this.ambientNoiseNode = source;
+      }
+
+      startLyreArpeggio() {
+        if (this.musicTimer) clearInterval(this.musicTimer);
+        const dorian = [146.83, 164.81, 174.61, 196.00, 220.00, 246.94, 261.63, 293.66];
+        let idx = 0;
+        this.musicTimer = setInterval(() => {
+          if (!this.ctx || !this.enabled || this.ctx.state !== 'running') return;
+          const note = dorian[(idx * 2 + (this.currentRegion.length % 3)) % dorian.length];
+          idx++;
+          this.playPluck(note, 0.55, 0.08);
+        }, 780);
+      }
+
+      playPluck(freq, duration = 0.45, gainPeak = 0.09) {
+        if (!this.ctx || !this.enabled) return;
+        const now = this.ctx.currentTime;
+        const osc = this.ctx.createOscillator();
+        const gain = this.ctx.createGain();
+        osc.type = 'triangle';
+        osc.frequency.setValueAtTime(freq, now);
+
+        gain.gain.setValueAtTime(0.0001, now);
+        gain.gain.linearRampToValueAtTime(gainPeak, now + 0.025);
+        gain.gain.exponentialRampToValueAtTime(0.0001, now + duration);
+
+        osc.connect(gain);
+        gain.connect(this.musicGain);
+        osc.start(now);
+        osc.stop(now + duration + 0.02);
+      }
+
+      playSfx(kind) {
+        this.init();
+        if (!this.ctx || !this.enabled) return;
+        const now = this.ctx.currentTime;
+        const osc = this.ctx.createOscillator();
+        const gain = this.ctx.createGain();
+
+        if (kind === 'step') {
+          this.stepCounter++;
+          osc.type = 'sine';
+          const base = this.currentRegion === 'mileto' ? 130 : 165;
+          osc.frequency.setValueAtTime(base + (this.stepCounter % 2) * 18, now);
+          gain.gain.setValueAtTime(0.06, now);
+          gain.gain.exponentialRampToValueAtTime(0.001, now + 0.07);
+          osc.connect(gain);
+          gain.connect(this.sfxGain);
+          osc.start(now);
+          osc.stop(now + 0.08);
+        } else if (kind === 'jump') {
+          osc.type = 'sine';
+          osc.frequency.setValueAtTime(190, now);
+          osc.frequency.exponentialRampToValueAtTime(380, now + 0.16);
+          gain.gain.setValueAtTime(0.09, now);
+          gain.gain.exponentialRampToValueAtTime(0.001, now + 0.18);
+          osc.connect(gain);
+          gain.connect(this.sfxGain);
+          osc.start(now);
+          osc.stop(now + 0.19);
+        } else if (kind === 'mechanism') {
+          osc.type = 'triangle';
+          osc.frequency.setValueAtTime(240, now);
+          osc.frequency.linearRampToValueAtTime(360, now + 0.14);
+          gain.gain.setValueAtTime(0.12, now);
+          gain.gain.exponentialRampToValueAtTime(0.001, now + 0.18);
+          osc.connect(gain);
+          gain.connect(this.sfxGain);
+          osc.start(now);
+          osc.stop(now + 0.19);
+        } else if (kind === 'discovery') {
+          const chord = [293.66, 369.99, 440.00, 587.33];
+          chord.forEach((f, i) => {
+            const o = this.ctx.createOscillator();
+            const g = this.ctx.createGain();
+            o.type = 'triangle';
+            o.frequency.setValueAtTime(f, now + i * 0.08);
+            g.gain.setValueAtTime(0.09, now + i * 0.08);
+            g.gain.exponentialRampToValueAtTime(0.001, now + i * 0.08 + 0.42);
+            o.connect(g);
+            g.connect(this.sfxGain);
+            o.start(now + i * 0.08);
+            o.stop(now + i * 0.08 + 0.44);
+          });
+        } else if (kind === 'error') {
+          osc.type = 'sawtooth';
+          osc.frequency.setValueAtTime(160, now);
+          osc.frequency.linearRampToValueAtTime(110, now + 0.22);
+          gain.gain.setValueAtTime(0.08, now);
+          gain.gain.exponentialRampToValueAtTime(0.001, now + 0.24);
+          osc.connect(gain);
+          gain.connect(this.sfxGain);
+          osc.start(now);
+          osc.stop(now + 0.25);
+        } else if (kind === 'open') {
+          osc.type = 'triangle';
+          osc.frequency.setValueAtTime(220, now);
+          osc.frequency.exponentialRampToValueAtTime(340, now + 0.12);
+          gain.gain.setValueAtTime(0.08, now);
+          gain.gain.exponentialRampToValueAtTime(0.001, now + 0.14);
+          osc.connect(gain);
+          gain.connect(this.sfxGain);
+          osc.start(now);
+          osc.stop(now + 0.15);
+        } else if (kind === 'close') {
+          osc.type = 'triangle';
+          osc.frequency.setValueAtTime(310, now);
+          osc.frequency.exponentialRampToValueAtTime(175, now + 0.11);
+          gain.gain.setValueAtTime(0.07, now);
+          gain.gain.exponentialRampToValueAtTime(0.001, now + 0.12);
+          osc.connect(gain);
+          gain.connect(this.sfxGain);
+          osc.start(now);
+          osc.stop(now + 0.13);
+        } else if (kind === 'collect') {
+          const notes = [392.0, 523.25, 659.25];
+          notes.forEach((f, i) => {
+            const o = this.ctx.createOscillator();
+            const g = this.ctx.createGain();
+            o.type = 'sine';
+            o.frequency.setValueAtTime(f, now + i * 0.06);
+            g.gain.setValueAtTime(0.09, now + i * 0.06);
+            g.gain.exponentialRampToValueAtTime(0.001, now + i * 0.06 + 0.22);
+            o.connect(g);
+            g.connect(this.sfxGain);
+            o.start(now + i * 0.06);
+            o.stop(now + i * 0.06 + 0.24);
+          });
+        }
+      }
+
+      playVoiceSyllable(pitchBase = 210, isPhilosopher = true) {
+        if (!this.ctx || !this.enabled || this.ctx.state !== 'running') return;
+        try {
+          const now = this.ctx.currentTime;
+          const osc = this.ctx.createOscillator();
+          const formant = this.ctx.createBiquadFilter();
+          const gain = this.ctx.createGain();
+
+          const jitter = (Math.random() - 0.5) * 34;
+          const glide = (Math.random() - 0.5) * 28;
+          const startFreq = Math.max(95, pitchBase + jitter);
+
+          osc.type = isPhilosopher ? 'triangle' : 'sine';
+          osc.frequency.setValueAtTime(startFreq, now);
+          osc.frequency.linearRampToValueAtTime(Math.max(85, startFreq + glide), now + 0.065);
+
+          formant.type = 'bandpass';
+          formant.frequency.setValueAtTime(isPhilosopher ? 640 : 780, now);
+          formant.Q.setValueAtTime(2.6, now);
+
+          gain.gain.setValueAtTime(0.001, now);
+          gain.gain.linearRampToValueAtTime(0.085, now + 0.015);
+          gain.gain.exponentialRampToValueAtTime(0.001, now + 0.075);
+
+          osc.connect(formant);
+          formant.connect(gain);
+          gain.connect(this.sfxGain);
+
+          osc.start(now);
+          osc.stop(now + 0.08);
+        } catch (_) {}
+      }
+
+      startMimimiVoice(pitchBase = 210, isPhilosopher = true) {
+        this.init();
+        this.stopMimimiVoice();
+        if (!this.enabled) return;
+        this.playVoiceSyllable(pitchBase, isPhilosopher);
+        this.voiceTimer = setInterval(() => {
+          this.playVoiceSyllable(pitchBase, isPhilosopher);
+        }, 88);
+      }
+
+      stopMimimiVoice() {
+        if (this.voiceTimer) {
+          clearInterval(this.voiceTimer);
+          this.voiceTimer = null;
+        }
+      }
+    }
+
+    const PHILOSOPHERS = {
+      tales: {
+        id: 'tales',
+        name: 'Tales de Mileto',
+        monogram: 'Θ',
+        period: 'c. 624 – 546 a.C.',
+        origin: 'Mileto (Jônia)',
+        principle: 'A Água (Hydor)',
+        theory: 'Para Tales, a água é o princípio (arché) de todas as coisas. Tudo surge da umidade, nutre-se dela e retorna a ela, e a própria Terra repousa sobre a água.',
+        concepts: ['Arché (Princípio)', 'Água / Umidade', 'Observação Natural', 'Explicação não mitológica'],
+        relations: 'Iniciou a tradição filosófica de Mileto, influenciando Anaximandro e Anaxímenes na busca por um princípio natural.',
+        quests: ['O Porto Seco de Mileto', 'A Medida da Sombra no Cais'],
+        greeting: 'Bem-vindo ao porto de Mileto, jovem aprendiz. Os antigos contavam histórias dos deuses para explicar cada onda — mas observe os canais: quando a água falta, a vida e o movimento mudam. O que sustenta o mundo se não a própria água?'
+      },
+      anaximandro: {
+        id: 'anaximandro',
+        name: 'Anaximandro',
+        monogram: 'ΑΠ',
+        period: 'c. 610 – 546 a.C.',
+        origin: 'Mileto (Jônia)',
+        principle: 'O Ápeiron (Ilimitado / Indeterminado)',
+        theory: 'Anaximandro propôs o Ápeiron — uma realidade ilimitada, infinita e indeterminada — como origem de todas as coisas, de onde se separam os opostos (quente/frio, seco/úmido).',
+        concepts: ['Ápeiron', 'Ilimitado e Indeterminado', 'Opostos e Equilíbrio', 'Cosmologia'],
+        relations: 'Discípulo ou continuador de Tales em Mileto; propôs um princípio mais abstrato que qualquer elemento isolado.',
+        quests: ['Fronteiras do Ápeiron', 'Balança dos Opostos'],
+        greeting: 'Se a água é determinada, como explicaria o fogo e a secura? A origem precisa ser ilimitada e sem forma fixa — o Ápeiron — de onde os opostos emergem e disputam o equilíbrio.'
+      },
+      anaximenes: {
+        id: 'anaximenes',
+        name: 'Anaxímenes',
+        monogram: 'ΑΗ',
+        period: 'c. 585 – 528 a.C.',
+        origin: 'Mileto (Jônia)',
+        principle: 'O Ar (Aer)',
+        theory: 'Para Anaxímenes, o ar é o princípio de tudo. Por rarefação o ar se torna fogo; por condensação transforma-se em vento, nuvem, água, terra e pedra.',
+        concepts: ['Ar como Arché', 'Rarefação', 'Condensação', 'Transformação Quantitativa'],
+        relations: 'Terceiro grande pensador de Mileto; uniu o princípio material ao mecanismo concreto de rarefação e condensação.',
+        quests: ['Os Moinhos dos Campos do Vento', 'Sopro e Condensação'],
+        greeting: 'Sinta o vento atravessar estas planícies. Quando o ar se rarefaz, aquece e se eleva; quando se condensa, adensa-se em névoa, água e pedra. É o mesmo princípio mudando de densidade.'
+      },
+      xenofanes: {
+        id: 'xenofanes',
+        name: 'Xenófanes de Cólofon',
+        monogram: 'ΞΕ',
+        period: 'c. 570 – 475 a.C.',
+        origin: 'Cólofon / Magna Grécia',
+        principle: 'Crítica ao Antropomorfismo & Limites do Saber',
+        theory: 'Xenófanes criticou a tendência humana de criar deuses à própria imagem e refletiu sobre os limites do conhecimento humano diante da verdade.',
+        concepts: ['Crítica ao Antropomorfismo', 'Limites do Conhecimento', 'Conjectura e Busca'],
+        relations: 'Abriu caminhos críticos sobre o conhecimento e a verdade que ecoaram em Parmênides e na reflexão filosófica posterior.',
+        quests: ['Espelhos de Pedra e Máscaras'],
+        greeting: 'Se os bois ou cavalos soubessem esculpir, fariam deuses parecidos com bois e cavalos. Questionar o que nos ensinaram é o primeiro passo para não confundir costume com verdade.'
+      },
+      heraclito: {
+        id: 'heraclito',
+        name: 'Heráclito de Éfeso',
+        monogram: 'ΗΡ',
+        period: 'c. 535 – 475 a.C.',
+        origin: 'Éfeso',
+        principle: 'O Devir / Fluxo Constante & Fogo',
+        theory: 'Tudo está em constante transformação ("não se entra duas vezes no mesmo rio"). O fogo, sempre vivo e em medida, simboliza esse fluxo dinâmico regido pelo Logos.',
+        concepts: ['Devir (Mudança)', 'Fluxo Constante', 'Unidade dos Opostos', 'Fogo e Logos'],
+        relations: 'Contrapõe-se radicalmente à imutabilidade defendida depois por Parmênides, inaugurando o debate entre mudança e permanência.',
+        quests: ['A Ponte em Mutação', 'Chama e Medida'],
+        greeting: 'Você pisa nas cinzas e na água corrente, mas nada permanece parado. O mundo é um fogo vivo que se acende e se apaga segundo uma medida oculta. A mudança é a própria trama do real.'
+      },
+      parmenides: {
+        id: 'parmenides',
+        name: 'Parmênides de Eleia',
+        monogram: 'ΠΡ',
+        period: 'c. 515 – 450 a.C.',
+        origin: 'Eleia (Magna Grécia)',
+        principle: 'O Ser (To On)',
+        theory: 'O Ser é, e o não-ser não é. A razão revela uma realidade una, contínua e imutável, enquanto os sentidos sozinhos podem conduzir à opinião mutável.',
+        concepts: ['O Ser e o Não-Ser', 'Via da Verdade vs. Opinião', 'Imutabilidade', 'Razão'],
+        relations: 'Fundador da escola eleática; seu pensamento provocou Zenão a defender a unidade e a imutabilidade do Ser.',
+        quests: ['O Pórtico da Razão no Templo do Ser'],
+        greeting: 'Os sentidos mostram aparências que nascem e somem, mas o pensamento rigoroso exige: o que É, é; o não-ser não existe. Procure o caminho que não admite contradição.'
+      },
+      zenao: {
+        id: 'zenao',
+        name: 'Zenão de Eleia',
+        monogram: 'ΖΗ',
+        period: 'c. 490 – 430 a.C.',
+        origin: 'Eleia (Magna Grécia)',
+        principle: 'Paradoxos do Movimento e da Divisão',
+        theory: 'Por meio de paradoxos lógicos sobre distância e divisão contínua, Zenão desafiou intuições ingênuas sobre o movimento e defendeu a coerência do Ser de Parmênides.',
+        concepts: ['Paradoxos', 'Divisão Infinita', 'Movimento e Distância', 'Argumentação por Redução'],
+        relations: 'Discípulo de Parmênides; suas aporias impulsionaram debates profundos sobre espaço, tempo, infinito e movimento.',
+        quests: ['O Enigma da Metade do Caminho'],
+        greeting: 'Antes de alcançar o fim do pátio, é preciso percorrer metade; antes disso, a metade da metade. Olhe além da pressa e resolva a lógica do percurso.'
+      },
+      pitagoras: {
+        id: 'pitagoras',
+        name: 'Pitágoras de Samos',
+        monogram: 'ΠΥ',
+        period: 'c. 570 – 495 a.C.',
+        origin: 'Samos / Crotona',
+        principle: 'Número, Proporção e Harmonia',
+        theory: 'Para os pitagóricos, o número e as relações matemáticas estruturam a realidade, expressando-se na harmonia geométrica e nas proporções musicais.',
+        concepts: ['Número e Proporção', 'Harmonia Cósmica', 'Geometria', 'Acordes e Razões'],
+        relations: 'Conectou matemática, música e cosmos, influenciando profundamente a visão ordenada do universo.',
+        quests: ['As Cordas e o Pátio da Harmonia'],
+        greeting: 'Ouça o som das cordas esticadas: proporções numéricas simples geram consonância. Onde há ordem, medida e número, revela-se a harmonia do cosmos.'
+      },
+      empedocles: {
+        id: 'empedocles',
+        name: 'Empédocles de Agrigento',
+        monogram: 'ΕΜ',
+        period: 'c. 490 – 430 a.C.',
+        origin: 'Agrigento (Sicília)',
+        principle: 'Quatro Raízes, Amor e Discórdia',
+        theory: 'A realidade não nasce de um único elemento, mas da mistura de quatro raízes eternas — terra, água, ar e fogo — movidas pelo Amor (união) e pela Discórdia (separação).',
+        concepts: ['Quatro Raízes', 'Terra, Água, Ar e Fogo', 'Amor (Filia)', 'Discórdia (Neikos)'],
+        relations: 'Sintetizou a pluralidade material com forças cósmicas de agregação e separação.',
+        quests: ['As Quatro Ilhas e a Balança Cósmica'],
+        greeting: 'Nem só água, nem só ar: terra, água, ar e fogo são raízes permanentes. O Amor os reúne em novas formas; a Discórdia os separa. Restaure o equilíbrio entre eles.'
+      },
+      anaxagoras: {
+        id: 'anaxagoras',
+        name: 'Anaxágoras de Clazômenas',
+        monogram: 'ΑΝ',
+        period: 'c. 500 – 428 a.C.',
+        origin: 'Clazômenas / Atenas',
+        principle: 'Sementes (Homeomerias) e o Nous',
+        theory: 'Anaxágoras afirmou que há "tudo em tudo" por meio de inúmeras sementes (partículas), e que o Nous (Intelecto) ordena e põe em movimento o cosmos.',
+        concepts: ['Sementes / Partículas', 'Nous (Intelecto Ordenador)', 'Tudo em Tudo', 'Ordem Cósmica'],
+        relations: 'Introduziu o Nous como princípio ordenador distinto da matéria em mistura.',
+        quests: ['As Esferas do Observatório do Cosmos'],
+        greeting: 'No princípio tudo estava misturado em pequenas sementes. Foi o Nous — o Intelecto — quem iniciou o giro e organizou os astros e as formas.'
+      },
+      leucipo_democrito: {
+        id: 'leucipo_democrito',
+        name: 'Leucipo e Demócrito',
+        monogram: 'ΑΤ',
+        period: 'Século V a.C.',
+        origin: 'Abdera / Mileto',
+        principle: 'Átomos e Vazio',
+        theory: 'O atomismo sustenta que a realidade é composta por partículas indivisíveis e variadas — os átomos — movendo-se no vazio, formando os corpos por choque e arranjo.',
+        concepts: ['Átomos', 'O Vazio', 'Configuração e Movimento', 'Materialismo Antigo'],
+        relations: 'Respondeu aos desafios eleáticos admitindo o vazio onde os átomos se movem e se combinam.',
+        quests: ['O Labirinto dos Átomos e o Vazio'],
+        greeting: 'Nada surge do nada absoluto nem se aniquila no nada. Existem apenas os átomos e o vazio que lhes dá espaço para mover, colidir e compor tudo o que tocamos.'
+      }
+    };
+
+    const REGIONS_DATA = {
+      mileto: {
+        id: 'mileto',
+        name: 'Mileto',
+        subtitle: 'Porto & Escola Jônica',
+        unlockedByDefault: true,
+        skyColor: 0x6ba4d6,
+        fogColor: 0x8bb8de,
+        groundColor: 0xc9b489,
+        accentColor: '#38bdf8',
+        hint: 'Explore o cais, fale com Tales de Mileto e ajuste os canais hidráulicos.',
+        spawn: { x: 0, y: 0, z: 12 },
+        travelPoint: { x: 0, y: 0, z: 12 },
+        philosopher: PHILOSOPHERS.tales,
+        puzzleId: 'puzzle_mileto_canais'
+      },
+      apeiron: {
+        id: 'apeiron',
+        name: 'Vale do Ápeiron',
+        subtitle: 'Terras Indeterminadas de Anaximandro',
+        unlockedByDefault: true,
+        skyColor: 0x7a6552,
+        fogColor: 0x967e66,
+        groundColor: 0xb89468,
+        accentColor: '#f59e0b',
+        hint: 'Atravesse os cânions indeterminados e equilibre os opostos com Anaximandro.',
+        spawn: { x: -58, y: 0, z: 0 },
+        travelPoint: { x: -58, y: 0, z: 0 },
+        philosopher: PHILOSOPHERS.anaximandro,
+        puzzleId: 'puzzle_apeiron_opostos'
+      },
+      vento: {
+        id: 'vento',
+        name: 'Campos do Vento',
+        subtitle: 'Planícies de Rarefação e Condensação',
+        unlockedByDefault: true,
+        skyColor: 0x7cb9c8,
+        fogColor: 0x9cd0dc,
+        groundColor: 0x789c68,
+        accentColor: '#67e8f9',
+        hint: 'Suba as elevações dos moinhos e regule o fluxo do ar com Anaxímenes.',
+        spawn: { x: 58, y: 0, z: 0 },
+        travelPoint: { x: 58, y: 0, z: 0 },
+        philosopher: PHILOSOPHERS.anaximenes,
+        puzzleId: 'puzzle_vento_moinho'
+      },
+      transformacoes: {
+        id: 'transformacoes',
+        name: 'Terra das Transformações',
+        subtitle: 'Chamas, Rios e Devir de Heráclito',
+        unlockedByDefault: true,
+        skyColor: 0x5c362e,
+        fogColor: 0x78483c,
+        groundColor: 0x56463f,
+        accentColor: '#fb7185',
+        hint: 'Observe o fluxo constante e decifre a medida da mudança com Heráclito.',
+        spawn: { x: 0, y: 0, z: -58 },
+        travelPoint: { x: 0, y: 0, z: -58 },
+        philosopher: PHILOSOPHERS.heraclito,
+        puzzleId: 'puzzle_heraclito_devir'
+      },
+      templo_ser: {
+        id: 'templo_ser',
+        name: 'Templo do Ser',
+        subtitle: 'Pórticos da Razão e Paradoxos Eleáticos',
+        unlockedByDefault: true,
+        skyColor: 0x3b496b,
+        fogColor: 0x54648a,
+        groundColor: 0x9aa3b2,
+        accentColor: '#c4b5fd',
+        hint: 'Fale com Parmênides e Zenão e resolva a lógica do percurso.',
+        spawn: { x: -58, y: 0, z: -58 },
+        travelPoint: { x: -58, y: 0, z: -58 },
+        philosopher: PHILOSOPHERS.parmenides,
+        secondaryPhilosopher: PHILOSOPHERS.zenao,
+        puzzleId: 'puzzle_zenao_paradoxo'
+      },
+      arquipelago: {
+        id: 'arquipelago',
+        name: 'Arquipélago dos Quatro Elementos',
+        subtitle: 'Ilhas de Terra, Água, Ar e Fogo',
+        unlockedByDefault: true,
+        skyColor: 0x4c89b8,
+        fogColor: 0x73a9cf,
+        groundColor: 0x8fb376,
+        accentColor: '#34d399',
+        hint: 'Explore as ilhas e harmoniza as quatro raízes de Empédocles.',
+        spawn: { x: 58, y: 0, z: -58 },
+        travelPoint: { x: 58, y: 0, z: -58 },
+        philosopher: PHILOSOPHERS.empedocles,
+        puzzleId: 'puzzle_empedocles_raizes'
+      },
+      harmonia: {
+        id: 'harmonia',
+        name: 'Cidade da Harmonia',
+        subtitle: 'Proporção, Geometria e Música Pitagórica',
+        unlockedByDefault: true,
+        skyColor: 0x435b8a,
+        fogColor: 0x627bab,
+        groundColor: 0xb8ad94,
+        accentColor: '#fbbf24',
+        hint: 'Alinhe as proporções numéricas e harmônicas com Pitágoras.',
+        spawn: { x: -58, y: 0, z: 58 },
+        travelPoint: { x: -58, y: 0, z: 58 },
+        philosopher: PHILOSOPHERS.pitagoras,
+        puzzleId: 'puzzle_pitagoras_harmonia'
+      },
+      observatorio: {
+        id: 'observatorio',
+        name: 'Observatório do Cosmos',
+        subtitle: 'Sementes e Intelecto Ordenador (Nous)',
+        unlockedByDefault: true,
+        skyColor: 0x1b2747,
+        fogColor: 0x2c3d69,
+        groundColor: 0x64708a,
+        accentColor: '#a78bfa',
+        hint: 'Ordene as esferas cósmicas sob a orientação de Anaxágoras.',
+        spawn: { x: 58, y: 0, z: 58 },
+        travelPoint: { x: 58, y: 0, z: 58 },
+        philosopher: PHILOSOPHERS.anaxagoras,
+        puzzleId: 'puzzle_anaxagoras_nous'
+      },
+      atomos: {
+        id: 'atomos',
+        name: 'Labirinto dos Átomos',
+        subtitle: 'Partículas e Vazio de Leucipo e Demócrito',
+        unlockedByDefault: true,
+        skyColor: 0x1d2b3a,
+        fogColor: 0x2c3f52,
+        groundColor: 0x4b5c6e,
+        accentColor: '#22d3ee',
+        hint: 'Configure os arranjos de partículas e vazio com Leucipo e Demócrito.',
+        spawn: { x: 0, y: 0, z: 66 },
+        travelPoint: { x: 0, y: 0, z: 66 },
+        philosopher: PHILOSOPHERS.leucipo_democrito,
+        puzzleId: 'puzzle_atomos_vazio'
+      },
+      biblioteca: {
+        id: 'biblioteca',
+        name: 'Biblioteca de Arché',
+        subtitle: 'Santuário do Conhecimento & Confronto Final',
+        unlockedByDefault: true,
+        skyColor: 0x232d4f,
+        fogColor: 0x364473,
+        groundColor: 0xc2b293,
+        accentColor: '#ffd43b',
+        hint: 'Enfrente a manifestação do Caos e sintetize o que aprendeu na jornada.',
+        spawn: { x: 0, y: 0, z: -112 },
+        travelPoint: { x: 0, y: 0, z: -112 },
+        philosopher: PHILOSOPHERS.xenofanes,
+        puzzleId: 'puzzle_final_caos'
+      }
+    };
+
+    const INITIAL_QUESTS = [
+      {
+        id: 'q_main_1',
+        category: 'Principal',
+        title: 'O Porto Seco de Mileto',
+        region: 'mileto',
+        description: 'A água dos canais de Mileto perdeu o fluxo. Converse com Tales e restabeleça a circulação hídrica do cais.',
+        objective: 'Fale com Tales de Mileto e resolva o Enigma dos Canais de Mileto.',
+        rewardXp: 120,
+        rewardWisdom: 15,
+        steps: 0,
+        maxSteps: 1,
+        completed: false
+      },
+      {
+        id: 'q_main_2',
+        category: 'Principal',
+        title: 'A Trama dos Princípios',
+        region: 'vento',
+        description: 'Investigue novas explicações para a natureza além de Mileto, compreendendo o Ápeiron, o Ar e o Devir.',
+        objective: 'Resolva ao menos 3 enigmas filosóficos pelas regiões.',
+        rewardXp: 200,
+        rewardWisdom: 25,
+        steps: 0,
+        maxSteps: 3,
+        completed: false
+      },
+      {
+        id: 'q_main_3',
+        category: 'Principal',
+        title: 'O Retorno à Biblioteca de Arché',
+        region: 'biblioteca',
+        description: 'Com o entendimento amadurecido, enfrente O Caos na Biblioteca de Arché e restaure a busca racional pelo saber.',
+        objective: 'Conclua o Confronto Final na Biblioteca de Arché.',
+        rewardXp: 350,
+        rewardWisdom: 40,
+        steps: 0,
+        maxSteps: 1,
+        completed: false
+      },
+      {
+        id: 'q_side_1',
+        category: 'Secundária',
+        title: 'Rumores do Cais e Pergaminhos',
+        region: 'mileto',
+        description: 'Converse com os moradores e artesãos da cidade e recolha manuscritos deixados pelos estudiosos.',
+        objective: 'Colete 2 manuscritos ou inscrições na jornada.',
+        rewardXp: 90,
+        rewardWisdom: 10,
+        steps: 0,
+        maxSteps: 2,
+        completed: false
+      },
+      {
+        id: 'q_know_1',
+        category: 'Conhecimento',
+        title: 'Crônica dos Pré-Socráticos',
+        region: 'templo_ser',
+        description: 'Registre os encontros com os filósofos e compare suas teorias no Diário Filosófico.',
+        objective: 'Converse com 4 filósofos diferentes.',
+        rewardXp: 140,
+        rewardWisdom: 20,
+        steps: 0,
+        maxSteps: 4,
+        completed: false
+      }
+    ];
+
+    const COLLECTIBLES_CATALOG = [
+      {
+        id: 'item_fragmento_arche',
+        name: 'Fragmento de Arché',
+        category: 'Artefato',
+        region: 'Mileto',
+        desc: 'Pequena placa de bronze gravada com caracteres arcaicos. Pulsa suavemente quando o aprendiz questiona explicações puramente míticas.'
+      },
+      {
+        id: 'item_manuscrito_milesio',
+        name: 'Pergaminho do Cais Jônico',
+        category: 'Manuscrito',
+        region: 'Mileto',
+        desc: 'Anotações sobre níveis de água, evaporação e o ciclo da umidade observados por navegadores e artesãos.'
+      },
+      {
+        id: 'item_tabua_apeiron',
+        name: 'Tábua do Ilimitado',
+        category: 'Inscrição',
+        region: 'Vale do Ápeiron',
+        desc: 'Fragmento de pedra com esboços geométricos que representam o indeterminado dando origem a pares opostos.'
+      },
+      {
+        id: 'item_odre_vento',
+        name: 'Odre dos Ventos de Éolo',
+        category: 'Objeto Histórico',
+        region: 'Campos do Vento',
+        desc: 'Recipiente antigo usado para testar correntes de ar, pressão e condensação em câmaras de pedra.'
+      },
+      {
+        id: 'item_brasa_logos',
+        name: 'Brasa da Medida Constante',
+        category: 'Fragmento de Conhecimento',
+        region: 'Terra das Transformações',
+        desc: 'Pedra vulcânica vitrificada associada à reflexão sobre a mudança contínua e a harmonia das tensões.'
+      },
+      {
+        id: 'item_esfera_cosmos',
+        name: 'Astrolábio do Nous',
+        category: 'Artefato',
+        region: 'Observatório do Cosmos',
+        desc: 'Instrumento de medição celeste que simboliza a organização das partes em um todo ordenado.'
+      }
+    ];
+
+    const PUZZLES_DATA = {
+      puzzle_mileto_canais: {
+        id: 'puzzle_mileto_canais',
+        philosopher: 'Tales de Mileto',
+        title: 'Enigma dos Canais de Mileto',
+        concept: 'A Água como Princípio & Fluxo Hidráulico',
+        prompt: 'O reservatório superior alimenta três canais até a cisterna do porto. Para que a água flua continuamente sem transbordar nem secar o canal central, qual sequência de comportas deve ser aberta?',
+        hint: 'Observação: a água busca nível e escoa do ponto mais alto para o mais baixo quando não há bloqueio.',
+        options: [
+          {
+            label: 'Abrir Comporta Norte (Reservatório) → Canal Central (Aqueduto) → Comporta Sul (Cisterna)',
+            correct: true,
+            feedback: 'Correto! O fluxo segue a gravidade do reservatório até a cisterna pelo canal central desobstruído.'
+          },
+          {
+            label: 'Fechar todas as comportas e bloquear o aqueduto central',
+            correct: false,
+            feedback: 'Sem passagem livre, a água fica retida e a cisterna do porto continua seca.'
+          },
+          {
+            label: 'Desviar toda a água para o dreno seco sem abrir a cisterna',
+            correct: false,
+            feedback: 'Isso escoa a água para fora do sistema útil do porto.'
+          }
+        ],
+        rewardXp: 110,
+        rewardWisdom: 15,
+        unlocksItem: 'item_manuscrito_milesio'
+      },
+      puzzle_apeiron_opostos: {
+        id: 'puzzle_apeiron_opostos',
+        philosopher: 'Anaximandro',
+        title: 'Balança dos Opostos no Ápeiron',
+        concept: 'O Ápeiron e o Equilíbrio dos Opostos',
+        prompt: 'No Vale do Ápeiron, o Calor excessivo resseca o vale e o Frio extremo o paralisa. Segundo a visão de Anaximandro sobre os opostos que surgem do ilimitado, o que mantém o mundo estável?',
+        hint: 'Raciocínio: opostos extremos destroem a harmonia quando um domina indefinidamente o outro.',
+        options: [
+          {
+            label: 'A compensação mútua entre opostos dentro de uma ordem maior (o Ápeiron)',
+            correct: true,
+            feedback: 'Exato! Os opostos agem em tensão equilibrada, sem que um aniquile o outro de forma absoluta.'
+          },
+          {
+            label: 'A eliminação completa de todas as diferenças para sobrar apenas pedra',
+            correct: false,
+            feedback: 'Anaximandro explica a geração justamente pela separação e equilíbrio de opostos.'
+          },
+          {
+            label: 'Apenas o calor eterno sem qualquer limite',
+            correct: false,
+            feedback: 'O domínio unilateral de um oposto rompe o equilíbrio natural.'
+          }
+        ],
+        rewardXp: 115,
+        rewardWisdom: 15,
+        unlocksItem: 'item_tabua_apeiron'
+      },
+      puzzle_vento_moinho: {
+        id: 'puzzle_vento_moinho',
+        philosopher: 'Anaxímenes',
+        title: 'Os Moinhos da Rarefação e Condensação',
+        concept: 'O Ar, Rarefação e Condensação',
+        prompt: 'Para girar as pás do moinho superior e acender a tocha de sinalização sem abafar a brisa, como o ar deve atuar na câmara?',
+        hint: 'Observação: ar mais rarefeito (leve e aquecido) sobe; corrente de ar canalizada move as pás.',
+        options: [
+          {
+            label: 'Canalizar a corrente de ar para girar as pás e permitir a rarefação ascendente',
+            correct: true,
+            feedback: 'Muito bem! O fluxo de ar movimenta as pás e a rarefação sustenta a subida da corrente.'
+          },
+          {
+            label: 'Selar hermeticamente a câmara para impedir qualquer circulação de ar',
+            correct: false,
+            feedback: 'Sem circulação de ar, o moinho permanece imóvel.'
+          },
+          {
+            label: 'Comprimir o ar até virar bloco sólido no eixo',
+            correct: false,
+            feedback: 'A condensação extrema forma matéria densa, não o sopro que move as hélices.'
+          }
+        ],
+        rewardXp: 115,
+        rewardWisdom: 15,
+        unlocksItem: 'item_odre_vento'
+      },
+      puzzle_heraclito_devir: {
+        id: 'puzzle_heraclito_devir',
+        philosopher: 'Heráclito de Éfeso',
+        title: 'A Ponte em Mutação',
+        concept: 'Devir, Mudança Contínua e Logos',
+        prompt: 'As tábuas da ponte parecem instáveis porque tudo muda. Qual leitura filosófica heraclitiana compreende melhor a travessia?',
+        hint: 'Memória: para Heráclito, a mudança não é caos sem sentido, mas parte de uma ordem dinâmica.',
+        options: [
+          {
+            label: 'Reconhecer que tudo está em fluxo contínuo e atravessar com atenção à mudança',
+            correct: true,
+            feedback: 'Isso mesmo! O devir é constante, e a razão reconhece a medida oculta por trás da mudança.'
+          },
+          {
+            label: 'Negar que o rio e as margens sofram qualquer alteração ao longo do tempo',
+            correct: false,
+            feedback: 'Para Heráclito, negar a mudança contradiz a própria experiência do devir.'
+          },
+          {
+            label: 'Esperar que o tempo pare completamente antes de dar um passo',
+            correct: false,
+            feedback: 'O fluxo não cessa; compreender o movimento permite agir com lucidez.'
+          }
+        ],
+        rewardXp: 120,
+        rewardWisdom: 15,
+        unlocksItem: 'item_brasa_logos'
+      },
+      puzzle_zenao_paradoxo: {
+        id: 'puzzle_zenao_paradoxo',
+        philosopher: 'Zenão de Eleia & Parmênides',
+        title: 'O Enigma do Percurso Dividido',
+        concept: 'Paradoxos do Movimento e Razão Eleática',
+        prompt: 'Zenão propõe que, para ir de um pilar ao outro, você primeiro percorre 1/2 da distância, depois 1/4, depois 1/8... Qual reflexão responde ao enigma de forma coerente?',
+        hint: 'Raciocínio: somar parcelas cada vez menores que diminuem geometricamente pode ter soma finita.',
+        options: [
+          {
+            label: 'Uma soma infinita de intervalos cada vez menores pode corresponder a uma distância e tempo finitos',
+            correct: true,
+            feedback: 'Excelente! O paradoxo desafia a intuição imediata e mostra a força da análise lógica.'
+          },
+          {
+            label: 'É fisicamente impossível atravessar qualquer sala de dez passos',
+            correct: false,
+            feedback: 'Na prática, o percurso completo é percorrido em tempo finito.'
+          },
+          {
+            label: 'A metade de algo é sempre maior que o todo',
+            correct: false,
+            feedback: 'A metade é menor que o todo, e suas frações sucessivas tornam-se cada vez menores.'
+          }
+        ],
+        rewardXp: 130,
+        rewardWisdom: 18
+      },
+      puzzle_empedocles_raizes: {
+        id: 'puzzle_empedocles_raizes',
+        philosopher: 'Empédocles',
+        title: 'Equilíbrio das Quatro Raízes',
+        concept: 'Terra, Água, Ar e Fogo • Amor e Discórdia',
+        prompt: 'Para restaurar a harmonia das quatro ilhas sem que o fogo queime tudo nem a água afogue a terra, o que é necessário?',
+        hint: 'Investigação: Empédocles fala em proporção e mistura entre as quatro raízes.',
+        options: [
+          {
+            label: 'Proporção e mistura equilibrada entre Terra, Água, Ar e Fogo',
+            correct: true,
+            feedback: 'Perfeito! Os corpos nascem da proporção e mistura das quatro raízes.'
+          },
+          {
+            label: 'Destruir três elementos para deixar apenas um sozinho',
+            correct: false,
+            feedback: 'Sem as raízes em equilíbrio, a diversidade das coisas se perde.'
+          },
+          {
+            label: 'Separar para sempre todos os elementos em abismos isolados',
+            correct: false,
+            feedback: 'A separação total impede a composição harmônica das coisas.'
+          }
+        ],
+        rewardXp: 130,
+        rewardWisdom: 18
+      },
+      puzzle_pitagoras_harmonia: {
+        id: 'puzzle_pitagoras_harmonia',
+        philosopher: 'Pitágoras',
+        title: 'Proporção e Harmonia das Cordas',
+        concept: 'Número, Razão e Harmonia',
+        prompt: 'Na tradição pitagórica, a oitava musical corresponde à razão simples de 2 para 1 no comprimento vibrante. O que isso revela sobre a harmonia?',
+        hint: 'Raciocínio: relações numéricas simples produzem ordem e consonância.',
+        options: [
+          {
+            label: 'Relações numéricas e proporções ordenadas expressam harmonia na natureza',
+            correct: true,
+            feedback: 'Correto! Os pitagóricos viam na proporção matemática a chave da ordem e da harmonia.'
+          },
+          {
+            label: 'Os sons não possuem qualquer relação com medida ou proporção',
+            correct: false,
+            feedback: 'A proporção entre comprimentos e frequências é justamente o que estrutura a harmonia.'
+          },
+          {
+            label: 'Apenas o acaso sem nenhuma medida gera música',
+            correct: false,
+            feedback: 'A harmonia envolve ordem e proporção.'
+          }
+        ],
+        rewardXp: 135,
+        rewardWisdom: 18
+      },
+      puzzle_anaxagoras_nous: {
+        id: 'puzzle_anaxagoras_nous',
+        philosopher: 'Anaxágoras',
+        title: 'As Esferas e o Nous Ordenador',
+        concept: 'Sementes e Nous (Intelecto)',
+        prompt: 'No Observatório do Cosmos, os anéis celestes estão desalinhados. Segundo Anaxágoras, o que coloca o cosmos em movimento ordenado?',
+        hint: 'Conhecimento: o Nous atua como princípio ordenador distinto da mistura inicial.',
+        options: [
+          {
+            label: 'O Nous (Intelecto), que organiza e inicia o movimento das sementes em um cosmos ordenado',
+            correct: true,
+            feedback: 'Muito bem! Para Anaxágoras, o Nous imprime ordem e movimento ao conjunto.'
+          },
+          {
+            label: 'A ausência total de ordem ou movimento',
+            correct: false,
+            feedback: 'Sem ordenação, prevaleceria a mistura indistinta.'
+          },
+          {
+            label: 'Apenas a cor das pedras do observatório',
+            correct: false,
+            feedback: 'A organização cósmica depende do princípio ordenador (Nous).'
+          }
+        ],
+        rewardXp: 140,
+        rewardWisdom: 20,
+        unlocksItem: 'item_esfera_cosmos'
+      },
+      puzzle_atomos_vazio: {
+        id: 'puzzle_atomos_vazio',
+        philosopher: 'Leucipo e Demócrito',
+        title: 'Átomos e o Vazio no Labirinto',
+        concept: 'Atomismo: Átomos e Vazio',
+        prompt: 'Por que o atomismo de Leucipo e Demócrito precisa tanto dos átomos quanto do vazio?',
+        hint: 'Investigação: sem espaço vazio, onde as partículas poderiam se mover e rearranjar?',
+        options: [
+          {
+            label: 'Os átomos compõem a matéria e o vazio permite o movimento e diferentes configurações',
+            correct: true,
+            feedback: 'Exato! Átomos e vazio são os dois princípios fundamentais do atomismo antigo.'
+          },
+          {
+            label: 'Porque o vazio é uma substância sólida e pesada',
+            correct: false,
+            feedback: 'O vazio é justamente a ausência de corpo que permite o deslocamento dos átomos.'
+          },
+          {
+            label: 'Porque não existem partículas, apenas ilusão',
+            correct: false,
+            feedback: 'O atomismo defende partículas indivisíveis (átomos) movendo-se no vazio.'
+          }
+        ],
+        rewardXp: 150,
+        rewardWisdom: 22
+      },
+      puzzle_final_caos: {
+        id: 'puzzle_final_caos',
+        philosopher: 'A Biblioteca de Arché — Confronto com O Caos',
+        title: 'A Prova do Caos: A Origem de Tudo',
+        concept: 'Síntese Filosófica e Investigação Racional',
+        prompt: 'O Caos exige: "Escolha apenas UMA teoria e declare que todas as outras são absurdas para que eu apague o resto da biblioteca!" Como você responde como verdadeiro investigador de Arché?',
+        hint: 'Sabedoria: cada pensador iluminou um aspecto real — água, ilimitado, ar, devir, ser, proporção, raízes, Nous, átomos.',
+        options: [
+          {
+            label: 'Recusar a falsa redução: cada filósofo investigou um aspecto real da natureza, e o saber avança comparando e questionando',
+            correct: true,
+            feedback: 'O Caos se dissipa diante da lucidez! Você compreendeu que a filosofia nasce da investigação crítica e do diálogo entre perspectivas.'
+          },
+          {
+            label: 'Apagar todas as outras ideias e aceitar cegamente o primeiro palpite',
+            correct: false,
+            feedback: 'O Caos se fortalece quando o pensamento abandona a investigação e a comparação racional.'
+          },
+          {
+            label: 'Desistir de fazer perguntas porque o mundo é confuso demais',
+            correct: false,
+            feedback: 'A perplexidade diante do mundo é o começo da filosofia, não o seu fim.'
+          }
+        ],
+        rewardXp: 250,
+        rewardWisdom: 35,
+        isFinalBoss: true
+      }
+    };
+
+    class WorldEngine3D {
+      constructor(canvas, controller) {
+        this.canvas = canvas;
+        this.controller = controller;
+        this.scene = new THREE.Scene();
+        this.camera = new THREE.PerspectiveCamera(55, window.innerWidth / window.innerHeight, 0.2, 550);
+
+        this.renderer = new THREE.WebGLRenderer({
+          canvas,
+          antialias: true,
+          powerPreference: 'high-performance'
+        });
+        this.renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, 2));
+        this.renderer.setSize(window.innerWidth, window.innerHeight);
+        this.renderer.shadowMap.enabled = true;
+        this.renderer.shadowMap.type = THREE.PCFSoftShadowMap;
+        this.renderer.toneMapping = THREE.ACESFilmicToneMapping;
+        this.renderer.toneMappingExposure = 1.08;
+
+        this.clock = new THREE.Clock();
+        this.menuMode = true;
+        this.menuAngle = 0.6;
+
+        this.playerGroup = new THREE.Group();
+        this.playerPos = new THREE.Vector3(0, 0, 12);
+        this.playerVel = new THREE.Vector3(0, 0, 0);
+        this.playerYaw = Math.PI;
+        this.onGround = true;
+        this.isSwimming = false;
+        this.isClimbing = false;
+        this.walkCycle = 0;
+
+        this.camYaw = 0;
+        this.camPitch = 0.34;
+        this.camDistance = 9.5;
+        this.isDraggingCam = false;
+        this.lastMouse = { x: 0, y: 0 };
+
+        this.keys = {};
+        this.colliders = [];
+        this.interactables = [];
+        this.npcMeshes = [];
+        this.animatedProps = [];
+        this.waterMeshes = [];
+        this.currentRegionId = 'mileto';
+        this.activeInteractable = null;
+        this.speakingNpcId = null;
+        this.cutsceneState = null;
+
+        this.initLights();
+        this.buildWorld();
+        this.buildPlayer();
+        this.bindInputs();
+        this.applyRegionTheme('mileto', false);
+      }
+
+      initLights() {
+        this.fog = new THREE.FogExp2(0x8bb8de, 0.0045);
+        this.scene.fog = this.fog;
+
+        this.hemiLight = new THREE.HemisphereLight(0xfff4d6, 0x3b4d6b, 0.9);
+        this.scene.add(this.hemiLight);
+
+        this.dirLight = new THREE.DirectionalLight(0xfff1d0, 1.15);
+        this.dirLight.position.set(42, 68, 36);
+        this.dirLight.castShadow = true;
+        this.dirLight.shadow.mapSize.width = 1024;
+        this.dirLight.shadow.mapSize.height = 1024;
+        this.dirLight.shadow.camera.near = 5;
+        this.dirLight.shadow.camera.far = 220;
+        const d = 95;
+        this.dirLight.shadow.camera.left = -d;
+        this.dirLight.shadow.camera.right = d;
+        this.dirLight.shadow.camera.top = d;
+        this.dirLight.shadow.camera.bottom = -d;
+        this.scene.add(this.dirLight);
+      }
+
+      addBoxCollider(x, z, width, depth, topY, climbable = false) {
+        this.colliders.push({
+          minX: x - width / 2,
+          maxX: x + width / 2,
+          minZ: z - depth / 2,
+          maxZ: z + depth / 2,
+          topY,
+          climbable
+        });
+      }
+
+      createGreekTemple(x, z, scale = 1, trimColor = 0xe6b85c) {
+        const temple = new THREE.Group();
+        temple.position.set(x, 0, z);
+        temple.scale.setScalar(scale);
+
+        const marbleMat = new THREE.MeshStandardMaterial({ color: 0xf2ece1, roughness: 0.65 });
+        const roofMat = new THREE.MeshStandardMaterial({ color: 0x9c4228, roughness: 0.72 });
+        const trimMat = new THREE.MeshStandardMaterial({ color: trimColor, metalness: 0.35, roughness: 0.35 });
+
+        const base = new THREE.Mesh(new THREE.BoxGeometry(11, 0.8, 14), marbleMat);
+        base.position.y = 0.4;
+        base.castShadow = true;
+        base.receiveShadow = true;
+        temple.add(base);
+
+        const cella = new THREE.Mesh(new THREE.BoxGeometry(7.6, 4.4, 9.6), marbleMat);
+        cella.position.set(0, 3.0, 0.8);
+        cella.castShadow = true;
+        cella.receiveShadow = true;
+        temple.add(cella);
+
+        const colGeo = new THREE.CylinderGeometry(0.36, 0.42, 4.4, 12);
+        const colCoords = [
+          [-4.4, -5.4], [-1.5, -5.4], [1.5, -5.4], [4.4, -5.4],
+          [-4.4, -1.8], [4.4, -1.8], [-4.4, 1.8], [4.4, 1.8], [-4.4, 5.4], [4.4, 5.4]
+        ];
+        colCoords.forEach(([cx, cz]) => {
+          const col = new THREE.Mesh(colGeo, marbleMat);
+          col.position.set(cx, 3.0, cz);
+          col.castShadow = true;
+          temple.add(col);
+        });
+
+        const architrave = new THREE.Mesh(new THREE.BoxGeometry(10.2, 0.75, 12.6), trimMat);
+        architrave.position.y = 5.55;
+        temple.add(architrave);
+
+        const roof = new THREE.Mesh(new THREE.ConeGeometry(8.2, 2.8, 4), roofMat);
+        roof.position.y = 7.3;
+        roof.rotation.y = Math.PI / 4;
+        roof.scale.set(1.15, 1, 1.35);
+        roof.castShadow = true;
+        temple.add(roof);
+
+        this.scene.add(temple);
+        this.addBoxCollider(x, z, 10.6 * scale, 13.4 * scale, 5.2 * scale, false);
+      }
+
+      createCypressTree(x, z, scale = 1) {
+        const tree = new THREE.Group();
+        tree.position.set(x, 0, z);
+        tree.scale.setScalar(scale);
+
+        const trunk = new THREE.Mesh(
+          new THREE.CylinderGeometry(0.24, 0.36, 2.2, 8),
+          new THREE.MeshStandardMaterial({ color: 0x5c3d24, roughness: 0.9 })
+        );
+        trunk.position.y = 1.1;
+        trunk.castShadow = true;
+
+        const foliage = new THREE.Mesh(
+          new THREE.ConeGeometry(1.35, 5.4, 10),
+          new THREE.MeshStandardMaterial({ color: 0x2f5e3b, roughness: 0.82 })
+        );
+        foliage.position.y = 4.3;
+        foliage.castShadow = true;
+
+        tree.add(trunk, foliage);
+        this.scene.add(tree);
+        this.addBoxCollider(x, z, 1.1 * scale, 1.1 * scale, 2.4 * scale, false);
+      }
+
+      createCharacterMesh(robeColor, accentColor, isPhilosopher = false, hairColor = 0x3b2718) {
+        const root = new THREE.Group();
+        const skinMat = new THREE.MeshStandardMaterial({ color: 0xe3ac84, roughness: 0.58 });
+        const robeMat = new THREE.MeshStandardMaterial({ color: robeColor, roughness: 0.55 });
+        const trimMat = new THREE.MeshStandardMaterial({ color: accentColor, roughness: 0.35, metalness: 0.3 });
+        const hairMat = new THREE.MeshStandardMaterial({ color: isPhilosopher ? 0xebe6dc : hairColor, roughness: 0.78 });
+        const eyeWhiteMat = new THREE.MeshBasicMaterial({ color: 0xffffff });
+        const pupilMat = new THREE.MeshBasicMaterial({ color: 0x1a202c });
+        const mouthMat = new THREE.MeshBasicMaterial({ color: 0x6b1d1d });
+
+        const torso = new THREE.Mesh(new THREE.CylinderGeometry(0.4, 0.64, 1.38, 14), robeMat);
+        torso.position.y = 1.06;
+        torso.castShadow = true;
+        root.add(torso);
+
+        const sash = new THREE.Mesh(new THREE.CylinderGeometry(0.45, 0.56, 0.24, 14), trimMat);
+        sash.position.y = 1.24;
+        root.add(sash);
+
+        const headGroup = new THREE.Group();
+        headGroup.position.set(0, 2.06, 0);
+
+        const head = new THREE.Mesh(new THREE.SphereGeometry(0.39, 16, 16), skinMat);
+        head.castShadow = true;
+        headGroup.add(head);
+
+        const hairCap = new THREE.Mesh(
+          new THREE.SphereGeometry(0.415, 16, 12, 0, Math.PI * 2, 0, Math.PI * 0.56),
+          hairMat
+        );
+        hairCap.rotation.x = -0.18;
+        headGroup.add(hairCap);
+
+        if (!isPhilosopher) {
+          const fringe = new THREE.Mesh(new THREE.BoxGeometry(0.48, 0.12, 0.16), hairMat);
+          fringe.position.set(0, 0.24, 0.32);
+          fringe.rotation.x = 0.25;
+          headGroup.add(fringe);
+        }
+
+        const leftEyeGroup = new THREE.Group();
+        leftEyeGroup.position.set(-0.14, 0.05, 0.35);
+        const rightEyeGroup = new THREE.Group();
+        rightEyeGroup.position.set(0.14, 0.05, 0.35);
+
+        [leftEyeGroup, rightEyeGroup].forEach((eg) => {
+          const sclera = new THREE.Mesh(new THREE.SphereGeometry(0.068, 10, 10), eyeWhiteMat);
+          sclera.scale.set(1, 1.1, 0.6);
+          const pupil = new THREE.Mesh(new THREE.SphereGeometry(0.036, 8, 8), pupilMat);
+          pupil.position.z = 0.032;
+          const lid = new THREE.Mesh(new THREE.BoxGeometry(0.14, 0.02, 0.1), skinMat);
+          lid.position.y = 0.05;
+          eg.add(sclera, pupil, lid);
+          eg.userData.lid = lid;
+        });
+        headGroup.add(leftEyeGroup, rightEyeGroup);
+
+        const leftBrow = new THREE.Mesh(new THREE.BoxGeometry(0.14, 0.03, 0.04), hairMat);
+        leftBrow.position.set(-0.14, 0.15, 0.36);
+        leftBrow.rotation.z = 0.08;
+        const rightBrow = new THREE.Mesh(new THREE.BoxGeometry(0.14, 0.03, 0.04), hairMat);
+        rightBrow.position.set(0.14, 0.15, 0.36);
+        rightBrow.rotation.z = -0.08;
+        headGroup.add(leftBrow, rightBrow);
+
+        const nose = new THREE.Mesh(new THREE.ConeGeometry(0.045, 0.12, 6), skinMat);
+        nose.position.set(0, -0.01, 0.4);
+        nose.rotation.x = Math.PI * 0.42;
+        headGroup.add(nose);
+
+        const mouthGroup = new THREE.Group();
+        mouthGroup.position.set(0, -0.14, 0.365);
+        const smileCurve = new THREE.Mesh(new THREE.TorusGeometry(0.075, 0.018, 6, 12, Math.PI), mouthMat);
+        smileCurve.rotation.z = Math.PI;
+        const mouthCavity = new THREE.Mesh(new THREE.BoxGeometry(0.11, 0.02, 0.03), mouthMat);
+        mouthGroup.add(smileCurve, mouthCavity);
+        headGroup.add(mouthGroup);
+
+        if (isPhilosopher) {
+          const beard = new THREE.Mesh(new THREE.ConeGeometry(0.24, 0.44, 10), hairMat);
+          beard.position.set(0, -0.27, 0.25);
+          beard.rotation.x = Math.PI + 0.16;
+          headGroup.add(beard);
+
+          const laurel = new THREE.Mesh(new THREE.TorusGeometry(0.4, 0.06, 8, 18), trimMat);
+          laurel.rotation.x = Math.PI / 2;
+          laurel.position.y = 0.22;
+          headGroup.add(laurel);
+        }
+
+        root.add(headGroup);
+
+        const createArm = (side) => {
+          const shoulder = new THREE.Group();
+          shoulder.position.set(side * 0.54, 1.62, 0);
+
+          const upperArm = new THREE.Mesh(new THREE.CylinderGeometry(0.11, 0.1, 0.52, 8), skinMat);
+          upperArm.position.y = -0.24;
+          upperArm.castShadow = true;
+
+          const elbow = new THREE.Group();
+          elbow.position.set(0, -0.48, 0);
+
+          const forearm = new THREE.Mesh(new THREE.CylinderGeometry(0.095, 0.085, 0.46, 8), skinMat);
+          forearm.position.y = -0.21;
+          forearm.castShadow = true;
+
+          const handGroup = new THREE.Group();
+          handGroup.position.set(0, -0.45, 0);
+          const palm = new THREE.Mesh(new THREE.BoxGeometry(0.14, 0.15, 0.08), skinMat);
+          const thumb = new THREE.Mesh(new THREE.BoxGeometry(0.05, 0.09, 0.05), skinMat);
+          thumb.position.set(-side * 0.08, 0.01, 0.03);
+          const fingers = new THREE.Mesh(new THREE.BoxGeometry(0.13, 0.09, 0.06), skinMat);
+          fingers.position.set(0, -0.1, 0.01);
+          handGroup.add(palm, thumb, fingers);
+
+          elbow.add(forearm, handGroup);
+          shoulder.add(upperArm, elbow);
+          shoulder.userData = { elbow, handGroup };
+          return shoulder;
+        };
+
+        const leftArm = createArm(-1);
+        const rightArm = createArm(1);
+        root.add(leftArm, rightArm);
+
+        const sandalMat = new THREE.MeshStandardMaterial({ color: 0x6e4726, roughness: 0.85 });
+
+        const buildLegWithPercata = (side) => {
+          const legGroup = new THREE.Group();
+          legGroup.position.set(side * 0.2, 0.62, 0);
+
+          const thigh = new THREE.Mesh(new THREE.CylinderGeometry(0.115, 0.095, 0.32, 10), skinMat);
+          thigh.position.y = -0.15;
+          thigh.castShadow = true;
+
+          const calf = new THREE.Mesh(new THREE.CylinderGeometry(0.095, 0.08, 0.28, 10), skinMat);
+          calf.position.y = -0.42;
+          calf.castShadow = true;
+
+          const percataGroup = new THREE.Group();
+          percataGroup.position.set(0, -0.57, 0.03);
+
+          const sole = new THREE.Mesh(new THREE.BoxGeometry(0.24, 0.055, 0.36), sandalMat);
+          sole.castShadow = true;
+
+          const toeStrap = new THREE.Mesh(new THREE.BoxGeometry(0.23, 0.035, 0.07), trimMat);
+          toeStrap.position.set(0, 0.035, 0.09);
+
+          const midStrap = new THREE.Mesh(new THREE.BoxGeometry(0.23, 0.035, 0.07), trimMat);
+          midStrap.position.set(0, 0.035, -0.02);
+
+          const ankleStrapL = new THREE.Mesh(new THREE.BoxGeometry(0.03, 0.14, 0.22), sandalMat);
+          ankleStrapL.position.set(-0.1, 0.08, -0.02);
+
+          const ankleStrapR = new THREE.Mesh(new THREE.BoxGeometry(0.03, 0.14, 0.22), sandalMat);
+          ankleStrapR.position.set(0.1, 0.08, -0.02);
+
+          percataGroup.add(sole, toeStrap, midStrap, ankleStrapL, ankleStrapR);
+          legGroup.add(thigh, calf, percataGroup);
+          return legGroup;
+        };
+
+        const leftLeg = buildLegWithPercata(-1);
+        const rightLeg = buildLegWithPercata(1);
+        root.add(leftLeg, rightLeg);
+
+        root.userData = {
+          leftLeg,
+          rightLeg,
+          leftArm,
+          rightArm,
+          headGroup,
+          mouthGroup,
+          mouthCavity,
+          leftEyeGroup,
+          rightEyeGroup,
+          blinkOffset: Math.random() * 6
+        };
+        return root;
+      }
+
+      buildPlayer() {
+        this.playerPos.set(0, 0, 12);
+        this.playerGroup = this.createCharacterMesh(0x2563eb, 0xe6b85c, false, 0x3b2718);
+        const shard = new THREE.Mesh(
+          new THREE.OctahedronGeometry(0.17, 0),
+          new THREE.MeshStandardMaterial({
+            color: 0x67e8f9,
+            emissive: 0x1d6b85,
+            emissiveIntensity: 0.75,
+            roughness: 0.2,
+            metalness: 0.6
+          })
+        );
+        shard.position.set(0.58, 1.56, 0.26);
+        this.playerGroup.add(shard);
+        this.playerGroup.userData.shard = shard;
+
+        this.playerGroup.position.copy(this.playerPos);
+        this.scene.add(this.playerGroup);
+      }
+
+      createStonePlaza(x, z, radius = 14, borderColor = 0xe6b85c) {
+        const plaza = new THREE.Group();
+        plaza.position.set(x, 0.04, z);
+        const disc = new THREE.Mesh(
+          new THREE.CylinderGeometry(radius, radius + 0.8, 0.14, 28),
+          new THREE.MeshStandardMaterial({ color: 0xdfd7c5, roughness: 0.72 })
+        );
+        disc.receiveShadow = true;
+
+        const innerRing = new THREE.Mesh(
+          new THREE.RingGeometry(radius * 0.55, radius * 0.62, 28),
+          new THREE.MeshStandardMaterial({ color: borderColor, roughness: 0.45, metalness: 0.25, side: THREE.DoubleSide })
+        );
+        innerRing.rotation.x = -Math.PI / 2;
+        innerRing.position.y = 0.08;
+
+        plaza.add(disc, innerRing);
+        this.scene.add(plaza);
+      }
+
+      createBrazierLamp(x, z, flameColor = 0xff9f1c) {
+        const lamp = new THREE.Group();
+        lamp.position.set(x, 0, z);
+        const stand = new THREE.Mesh(
+          new THREE.CylinderGeometry(0.22, 0.36, 2.2, 8),
+          new THREE.MeshStandardMaterial({ color: 0x7c5832, metalness: 0.45, roughness: 0.45 })
+        );
+        stand.position.y = 1.1;
+        stand.castShadow = true;
+
+        const bowl = new THREE.Mesh(
+          new THREE.CylinderGeometry(0.52, 0.25, 0.35, 10),
+          new THREE.MeshStandardMaterial({ color: 0xd9a74a, metalness: 0.5, roughness: 0.35 })
+        );
+        bowl.position.y = 2.28;
+
+        const fire = new THREE.Mesh(
+          new THREE.ConeGeometry(0.32, 0.75, 7),
+          new THREE.MeshBasicMaterial({ color: flameColor })
+        );
+        fire.position.y = 2.75;
+
+        lamp.add(stand, bowl, fire);
+        this.scene.add(lamp);
+        this.animatedProps.push({ mesh: fire, type: 'flame', phase: x + z });
+      }
+
+      buildWorld() {
+        this.groundMesh = new THREE.Mesh(
+          new THREE.PlaneGeometry(310, 310, 40, 40),
+          new THREE.MeshStandardMaterial({ color: 0xc9b489, roughness: 0.86 })
+        );
+        this.groundMesh.rotation.x = -Math.PI / 2;
+        this.groundMesh.receiveShadow = true;
+        this.groundMesh.visible = false;
+        this.scene.add(this.groundMesh);
+
+        const landmassPatches = [
+          { x: 0, z: 0, w: 152, d: 64, color: 0xc9b489 },
+          { x: -58, z: 0, w: 44, d: 156, color: 0xb89a6e },
+          { x: 58, z: 14, w: 44, d: 88, color: 0x86a370 },
+          { x: 0, z: -64, w: 152, d: 68, color: 0x9b8e78 },
+          { x: 0, z: 66, w: 56, d: 44, color: 0x5c6d82 },
+          { x: 0, z: -112, w: 72, d: 42, color: 0xc2b293 }
+        ];
+        landmassPatches.forEach((lp) => {
+          const land = new THREE.Mesh(
+            new THREE.BoxGeometry(lp.w, 0.5, lp.d),
+            new THREE.MeshStandardMaterial({ color: lp.color, roughness: 0.88 })
+          );
+          land.position.set(lp.x, -0.22, lp.z);
+          land.receiveShadow = true;
+          this.scene.add(land);
+        });
+
+        const waterMat = new THREE.MeshStandardMaterial({
+          color: 0x1c6ea4,
+          roughness: 0.16,
+          metalness: 0.45,
+          transparent: true,
+          opacity: 0.86
+        });
+
+        const harborSea = new THREE.Mesh(new THREE.PlaneGeometry(168, 42), waterMat);
+        harborSea.rotation.x = -Math.PI / 2;
+        harborSea.position.set(0, -0.25, 48);
+        this.scene.add(harborSea);
+        this.waterMeshes.push(harborSea);
+
+        const archSea = new THREE.Mesh(new THREE.PlaneGeometry(46, 46), waterMat);
+        archSea.rotation.x = -Math.PI / 2;
+        archSea.position.set(58, -0.25, -58);
+        this.scene.add(archSea);
+        this.waterMeshes.push(archSea);
+
+        const roadMat = new THREE.MeshStandardMaterial({ color: 0xb8aa92, roughness: 0.8 });
+        const bridgeMat = new THREE.MeshStandardMaterial({ color: 0x8a623c, roughness: 0.78 });
+        const paths = [
+          { x: -29, z: 0, w: 58, d: 5.2, mat: roadMat },
+          { x: 29, z: 0, w: 58, d: 5.2, mat: roadMat },
+          { x: 0, z: -32, w: 5.4, d: 64, mat: roadMat },
+          { x: 0, z: -92, w: 5.8, d: 44, mat: roadMat },
+          { x: -58, z: -32, w: 5.0, d: 64, mat: roadMat },
+          { x: 58, z: -18, w: 5.0, d: 34, mat: roadMat },
+          { x: 58, z: -42, w: 4.8, d: 18, mat: bridgeMat },
+          { x: 0, z: 29, w: 4.8, d: 18, mat: bridgeMat }
+        ];
+        paths.forEach((p) => {
+          const road = new THREE.Mesh(new THREE.BoxGeometry(p.w, 0.14, p.d), p.mat);
+          road.position.set(p.x, 0.07, p.z);
+          road.receiveShadow = true;
+          this.scene.add(road);
+        });
+
+        this.createStonePlaza(0, 12, 15, 0xe6b85c);
+        this.createStonePlaza(-58, 0, 13, 0xf59e0b);
+        this.createStonePlaza(58, 0, 13, 0x67e8f9);
+        this.createStonePlaza(0, -58, 13, 0xfb7185);
+        this.createStonePlaza(-58, -58, 14, 0xc4b5fd);
+        this.createStonePlaza(-58, 58, 13, 0xfbbf24);
+        this.createStonePlaza(58, 58, 13, 0xa78bfa);
+        this.createStonePlaza(0, 66, 13, 0x22d3ee);
+        this.createStonePlaza(0, -112, 16, 0xffd43b);
+
+        [[-8, 6], [8, 6], [-8, 18], [8, 18], [-5, -104], [5, -104]].forEach(([lx, lz]) => {
+          this.createBrazierLamp(lx, lz);
+        });
+
+        this.createGreekTemple(-15, 4, 0.95, 0xe6b85c);
+        const pier = new THREE.Mesh(
+          new THREE.BoxGeometry(9, 0.9, 20),
+          new THREE.MeshStandardMaterial({ color: 0x7c5230, roughness: 0.8 })
+        );
+        pier.position.set(13, 0.1, 24);
+        pier.castShadow = true;
+        pier.receiveShadow = true;
+        this.scene.add(pier);
+
+        const boat = new THREE.Group();
+        boat.position.set(20, -0.1, 29);
+        const hull = new THREE.Mesh(new THREE.BoxGeometry(3.8, 1.3, 9.5), new THREE.MeshStandardMaterial({ color: 0x694224, roughness: 0.7 }));
+        const mast = new THREE.Mesh(new THREE.CylinderGeometry(0.13, 0.15, 5.8, 8), new THREE.MeshStandardMaterial({ color: 0x4a3018 }));
+        mast.position.y = 3.1;
+        const sail = new THREE.Mesh(new THREE.BoxGeometry(3.1, 3.2, 0.14), new THREE.MeshStandardMaterial({ color: 0xf7f1e3 }));
+        sail.position.set(0, 3.7, 0.2);
+        boat.add(hull, mast, sail);
+        this.scene.add(boat);
+        this.animatedProps.push({ mesh: boat, type: 'boat', baseY: -0.1 });
+
+        for (let i = 0; i < 6; i++) {
+          const ang = (i / 6) * Math.PI * 2;
+          const rx = -58 + Math.cos(ang) * 14;
+          const rz = Math.sin(ang) * 14;
+          const pillar = new THREE.Mesh(
+            new THREE.CylinderGeometry(1.2, 1.8, 6 + (i % 3) * 2, 7),
+            new THREE.MeshStandardMaterial({ color: 0xa67c52, roughness: 0.88 })
+          );
+          pillar.position.set(rx, 3, rz);
+          pillar.castShadow = true;
+          this.scene.add(pillar);
+          this.addBoxCollider(rx, rz, 2.4, 2.4, 6 + (i % 3) * 2, true);
+        }
+
+        [{ x: 52, z: -8 }, { x: 66, z: 6 }].forEach((wp, idx) => {
+          const tower = new THREE.Mesh(
+            new THREE.CylinderGeometry(1.6, 2.5, 8, 10),
+            new THREE.MeshStandardMaterial({ color: 0xe8e1d1, roughness: 0.7 })
+          );
+          tower.position.set(wp.x, 4, wp.z);
+          tower.castShadow = true;
+          this.scene.add(tower);
+          this.addBoxCollider(wp.x, wp.z, 3.6, 3.6, 8, true);
+
+          const blades = new THREE.Group();
+          blades.position.set(wp.x, 6.4, wp.z - 2.0);
+          const bladeGeo = new THREE.BoxGeometry(0.42, 4.6, 0.12);
+          const bladeMat = new THREE.MeshStandardMaterial({ color: 0x8c5d2a });
+          const b1 = new THREE.Mesh(bladeGeo, bladeMat);
+          const b2 = new THREE.Mesh(bladeGeo, bladeMat);
+          b2.rotation.z = Math.PI / 2;
+          blades.add(b1, b2);
+          this.scene.add(blades);
+          this.animatedProps.push({ mesh: blades, type: 'windmill', speed: idx === 0 ? 1.5 : -1.2 });
+        });
+
+        for (let i = 0; i < 6; i++) {
+          const ang = (i / 6) * Math.PI * 2;
+          const fx = Math.cos(ang) * 12;
+          const fz = -58 + Math.sin(ang) * 12;
+          const rock = new THREE.Mesh(new THREE.DodecahedronGeometry(1.35, 0), new THREE.MeshStandardMaterial({ color: 0x3b2f2f }));
+          rock.position.set(fx, 1.1, fz);
+          this.scene.add(rock);
+          this.addBoxCollider(fx, fz, 2.3, 2.3, 2.2, false);
+
+          const flame = new THREE.Mesh(
+            new THREE.ConeGeometry(0.65, 2.1, 7),
+            new THREE.MeshBasicMaterial({ color: i % 2 === 0 ? 0xff7b29 : 0xffd166 })
+          );
+          flame.position.set(fx, 2.9, fz);
+          this.scene.add(flame);
+          this.animatedProps.push({ mesh: flame, type: 'flame', phase: i });
+        }
+
+        this.createGreekTemple(-58, -58, 1.1, 0xc4b5fd);
+
+        [
+          { x: 50, z: -66, r: 9, color: 0x7ab86b },
+          { x: 66, z: -66, r: 9, color: 0x6aa8c7 },
+          { x: 50, z: -50, r: 9, color: 0xc49a6c },
+          { x: 66, z: -50, r: 9, color: 0xb85d43 }
+        ].forEach((isl) => {
+          const disc = new THREE.Mesh(
+            new THREE.CylinderGeometry(isl.r, isl.r + 1.2, 1.1, 18),
+            new THREE.MeshStandardMaterial({ color: isl.color, roughness: 0.8 })
+          );
+          disc.position.set(isl.x, 0.45, isl.z);
+          disc.receiveShadow = true;
+          this.scene.add(disc);
+        });
+
+        for (let i = 1; i <= 3; i++) {
+          const ring = new THREE.Mesh(
+            new THREE.TorusGeometry(i * 3.5, 0.22, 10, 32),
+            new THREE.MeshStandardMaterial({ color: 0xe6b85c, metalness: 0.5, roughness: 0.3 })
+          );
+          ring.rotation.x = Math.PI / 2;
+          ring.position.set(-58, 0.25 + i * 0.16, 58);
+          this.scene.add(ring);
+        }
+
+        const dome = new THREE.Mesh(
+          new THREE.SphereGeometry(6.5, 20, 14, 0, Math.PI * 2, 0, Math.PI / 2),
+          new THREE.MeshStandardMaterial({ color: 0x7c8ea6, metalness: 0.45, roughness: 0.35 })
+        );
+        dome.position.set(58, 2.5, 58);
+        dome.castShadow = true;
+        this.scene.add(dome);
+        this.addBoxCollider(58, 58, 9.5, 9.5, 8.5, true);
+
+        const atomCore = new THREE.Mesh(
+          new THREE.IcosahedronGeometry(1.9, 1),
+          new THREE.MeshStandardMaterial({ color: 0x38bdf8, emissive: 0x0e7490, emissiveIntensity: 0.55 })
+        );
+        atomCore.position.set(0, 3.8, 66);
+        this.scene.add(atomCore);
+        this.animatedProps.push({ mesh: atomCore, type: 'atom', speed: 1.3 });
+
+        this.createGreekTemple(0, -112, 1.32, 0xffd43b);
+
+        [
+          [-10, 11], [10, 10], [-22, -4], [20, -5],
+          [-48, 12], [48, 12], [-12, -48], [13, -48],
+          [-46, -46], [46, -46], [-12, -98], [12, -98]
+        ].forEach(([tx, tz], i) => {
+          this.createCypressTree(tx, tz, 0.85 + (i % 3) * 0.18);
+        });
+
+        this.populateNPCsAndInteractables();
+      }
+
+      populateNPCsAndInteractables() {
+        const npcPlacements = [
+          { id: 'npc_tales', kind: 'npc', label: 'Falar com Tales de Mileto', x: 5, z: 15, robe: 0x2563eb, accent: 0x38bdf8, philosopher: PHILOSOPHERS.tales },
+          { id: 'npc_morador_mileto', kind: 'villager', label: 'Conversar com Artesão do Porto', x: -6, z: 16, robe: 0x65a30d, accent: 0xfacc15, name: 'Kléon, Artesão Naval', role: 'Habitante de Mileto', line: 'As ondas batem forte no cais, mas os canais de irrigação perderam o ritmo. Tales passa horas medindo o nível da água!' },
+          { id: 'npc_anaximandro', kind: 'npc', label: 'Falar com Anaximandro', x: -55, z: 4, robe: 0xd97706, accent: 0xfbbf24, philosopher: PHILOSOPHERS.anaximandro },
+          { id: 'npc_anaximenes', kind: 'npc', label: 'Falar com Anaxímenes', x: 55, z: 4, robe: 0x0891b2, accent: 0x67e8f9, philosopher: PHILOSOPHERS.anaximenes },
+          { id: 'npc_heraclito', kind: 'npc', label: 'Falar com Heráclito', x: 4, z: -54, robe: 0xbe123c, accent: 0xfb7185, philosopher: PHILOSOPHERS.heraclito },
+          { id: 'npc_parmenides', kind: 'npc', label: 'Falar com Parmênides', x: -54, z: -53, robe: 0x6d28d9, accent: 0xc4b5fd, philosopher: PHILOSOPHERS.parmenides },
+          { id: 'npc_zenao', kind: 'npc', label: 'Falar com Zenão de Eleia', x: -62, z: -53, robe: 0x4338ca, accent: 0xa5b4fc, philosopher: PHILOSOPHERS.zenao },
+          { id: 'npc_pitagoras', kind: 'npc', label: 'Falar com Pitágoras', x: -54, z: 61, robe: 0xb45309, accent: 0xfde047, philosopher: PHILOSOPHERS.pitagoras },
+          { id: 'npc_empedocles', kind: 'npc', label: 'Falar com Empédocles', x: 58, z: -54, robe: 0x047857, accent: 0x34d399, philosopher: PHILOSOPHERS.empedocles },
+          { id: 'npc_anaxagoras', kind: 'npc', label: 'Falar com Anaxágoras', x: 54, z: 61, robe: 0x5b21b6, accent: 0xddd6fe, philosopher: PHILOSOPHERS.anaxagoras },
+          { id: 'npc_atomistas', kind: 'npc', label: 'Falar com Leucipo e Demócrito', x: 5, z: 63, robe: 0x0e7490, accent: 0x22d3ee, philosopher: PHILOSOPHERS.leucipo_democrito },
+          { id: 'npc_xenofanes', kind: 'npc', label: 'Falar com Xenófanes na Biblioteca', x: 0, z: -101, robe: 0x92400e, accent: 0xffd43b, philosopher: PHILOSOPHERS.xenofanes }
+        ];
+
+        npcPlacements.forEach((cfg) => {
+          const mesh = this.createCharacterMesh(cfg.robe, cfg.accent, cfg.kind === 'npc');
+          mesh.position.set(cfg.x, 0, cfg.z);
+          this.scene.add(mesh);
+          this.npcMeshes.push(mesh);
+          this.addBoxCollider(cfg.x, cfg.z, 1.3, 1.3, 2.2, false);
+
+          const beacon = new THREE.Mesh(
+            new THREE.OctahedronGeometry(0.24, 0),
+            new THREE.MeshBasicMaterial({ color: cfg.accent })
+          );
+          beacon.position.set(cfg.x, 3.05, cfg.z);
+          this.scene.add(beacon);
+          this.animatedProps.push({ mesh: beacon, type: 'beacon', baseY: 3.05 });
+
+          this.interactables.push({
+            id: cfg.id,
+            kind: cfg.kind,
+            label: cfg.label,
+            pos: new THREE.Vector3(cfg.x, 0, cfg.z),
+            radius: 3.6,
+            data: cfg,
+            mesh
+          });
+        });
+
+        const puzzleBeacons = [
+          { id: 'puz_mileto', puzzleId: 'puzzle_mileto_canais', x: 9, z: 20, color: 0x38bdf8, label: 'Investigar Canais Hidráulicos' },
+          { id: 'puz_apeiron', puzzleId: 'puzzle_apeiron_opostos', x: -58, z: -6, color: 0xf59e0b, label: 'Investigar Balança do Ápeiron' },
+          { id: 'puz_vento', puzzleId: 'puzzle_vento_moinho', x: 59, z: -4, color: 0x67e8f9, label: 'Investigar Moinhos do Vento' },
+          { id: 'puz_heraclito', puzzleId: 'puzzle_heraclito_devir', x: 0, z: -63, color: 0xfb7185, label: 'Investigar Ponte em Mutação' },
+          { id: 'puz_zenao', puzzleId: 'puzzle_zenao_paradoxo', x: -58, z: -64, color: 0xc4b5fd, label: 'Investigar Enigma do Percurso' },
+          { id: 'puz_empedocles', puzzleId: 'puzzle_empedocles_raizes', x: 58, z: -62, color: 0x34d399, label: 'Investigar Raízes dos Elementos' },
+          { id: 'puz_pitagoras', puzzleId: 'puzzle_pitagoras_harmonia', x: -58, z: 53, color: 0xfbbf24, label: 'Investigar Harmonia das Cordas' },
+          { id: 'puz_anaxagoras', puzzleId: 'puzzle_anaxagoras_nous', x: 58, z: 52, color: 0xa78bfa, label: 'Investigar Esferas do Nous' },
+          { id: 'puz_atomos', puzzleId: 'puzzle_atomos_vazio', x: 0, z: 71, color: 0x22d3ee, label: 'Investigar Átomos e Vazio' },
+          { id: 'puz_final', puzzleId: 'puzzle_final_caos', x: 0, z: -107, color: 0xffd43b, label: 'Enfrentar O Caos na Biblioteca' }
+        ];
+
+        puzzleBeacons.forEach((pb) => {
+          const ring = new THREE.Mesh(
+            new THREE.TorusGeometry(1.1, 0.14, 10, 24),
+            new THREE.MeshStandardMaterial({ color: pb.color, emissive: pb.color, emissiveIntensity: 0.45 })
+          );
+          ring.rotation.x = Math.PI / 2;
+          ring.position.set(pb.x, 0.22, pb.z);
+          this.scene.add(ring);
+          this.animatedProps.push({ mesh: ring, type: 'ring', speed: 1.5 });
+
+          this.interactables.push({
+            id: pb.id,
+            kind: 'puzzle',
+            label: pb.label,
+            pos: new THREE.Vector3(pb.x, 0, pb.z),
+            radius: 3.4,
+            data: { puzzleId: pb.puzzleId }
+          });
+        });
+
+        const collectibleSpots = [
+          { itemId: 'item_fragmento_arche', x: -3.5, z: 11, color: 0x67e8f9 },
+          { itemId: 'item_manuscrito_milesio', x: 11, z: 15, color: 0xfde047 },
+          { itemId: 'item_tabua_apeiron', x: -52, z: -5, color: 0xf59e0b },
+          { itemId: 'item_odre_vento', x: 53, z: -9, color: 0x67e8f9 },
+          { itemId: 'item_brasa_logos', x: -6, z: -54, color: 0xfb7185 },
+          { itemId: 'item_esfera_cosmos', x: 63, z: 54, color: 0xa78bfa }
+        ];
+
+        collectibleSpots.forEach((cs) => {
+          const gem = new THREE.Mesh(
+            new THREE.OctahedronGeometry(0.42, 0),
+            new THREE.MeshStandardMaterial({ color: cs.color, emissive: cs.color, emissiveIntensity: 0.5, metalness: 0.4, roughness: 0.2 })
+          );
+          gem.position.set(cs.x, 1.05, cs.z);
+          gem.castShadow = true;
+          this.scene.add(gem);
+          this.animatedProps.push({ mesh: gem, type: 'gem', baseY: 1.05 });
+
+          this.interactables.push({
+            id: `col_${cs.itemId}`,
+            kind: 'collectible',
+            label: 'Recolher Relíquia / Manuscrito',
+            pos: new THREE.Vector3(cs.x, 0, cs.z),
+            radius: 3.0,
+            data: { itemId: cs.itemId },
+            mesh: gem
+          });
+        });
+      }
+
+      applyRegionTheme(regionId, announce = true) {
+        const reg = REGIONS_DATA[regionId] || REGIONS_DATA.mileto;
+        const changed = this.currentRegionId !== reg.id;
+        this.currentRegionId = reg.id;
+
+        this.scene.background = new THREE.Color(reg.skyColor);
+        this.fog.color.setHex(reg.fogColor);
+        if (this.groundMesh && this.groundMesh.material) {
+          this.groundMesh.material.color.setHex(reg.groundColor);
+        }
+
+        if (changed && announce) {
+          this.controller.sound.setRegionAmbiance(reg.id);
+          this.controller.onEnterRegion(reg);
+        }
+      }
+
+      teleportToRegion(regionId) {
+        const reg = REGIONS_DATA[regionId];
+        if (!reg) return;
+        this.playerPos.set(reg.travelPoint.x, 0, reg.travelPoint.z);
+        this.playerVel.set(0, 0, 0);
+        this.playerGroup.position.copy(this.playerPos);
+        this.applyRegionTheme(regionId, true);
+        this.controller.sound.playSfx('discovery');
+      }
+
+      detectRegionFromPos(x, z) {
+        if (z < -86) return 'biblioteca';
+        if (z < -30 && x < -30) return 'templo_ser';
+        if (z < -30 && x > 30) return 'arquipelago';
+        if (z < -30) return 'transformacoes';
+        if (z > 36 && Math.abs(x) < 28) return 'atomos';
+        if (x < -30 && z >= 30) return 'harmonia';
+        if (x > 30 && z >= 30) return 'observatorio';
+        if (x < -30) return 'apeiron';
+        if (x > 30) return 'vento';
+        return 'mileto';
+      }
+
+      checkWaterAtPos(x, z) {
+        const inHarborSea = z > 32 && Math.abs(x) < 62;
+        const inArchSea = Math.hypot(x - 58, z + 58) < 20;
+        return inHarborSea || inArchSea;
+      }
+
+      resolveCollisions(nextX, nextZ, currentY) {
+        let x = Math.max(-82, Math.min(82, nextX));
+        let z = Math.max(-128, Math.min(84, nextZ));
+        const radius = 0.65;
+
+        for (const c of this.colliders) {
+          if (currentY < c.topY - 0.35) {
+            const closestX = Math.max(c.minX, Math.min(x, c.maxX));
+            const closestZ = Math.max(c.minZ, Math.min(z, c.maxZ));
+            const dx = x - closestX;
+            const dz = z - closestZ;
+            const distSq = dx * dx + dz * dz;
+            if (distSq < radius * radius) {
+              const dist = Math.sqrt(distSq) || 0.001;
+              const overlap = radius - dist;
+              x += (dx / dist) * overlap;
+              z += (dz / dist) * overlap;
+            }
+          }
+        }
+        return { x, z };
+      }
+
+      getSupportHeight(x, z, currentY) {
+        let support = 0;
+        for (const c of this.colliders) {
+          if (x >= c.minX - 0.35 && x <= c.maxX + 0.35 && z >= c.minZ - 0.35 && z <= c.maxZ + 0.35) {
+            if (currentY >= c.topY - 0.65 && c.topY > support) {
+              support = c.topY;
+            }
+          }
+        }
+        return support;
+      }
+
+      bindInputs() {
+        window.addEventListener('resize', () => {
+          this.camera.aspect = window.innerWidth / window.innerHeight;
+          this.camera.updateProjectionMatrix();
+          this.renderer.setSize(window.innerWidth, window.innerHeight);
+        });
+
+        window.addEventListener('keydown', (e) => {
+          this.keys[e.code] = true;
+
+          if (e.code === 'Escape') {
+            this.controller.handleEscapeKey();
+            return;
+          }
+
+          if (!this.controller.inGameMode) return;
+
+          if (e.code === 'KeyE' && !this.controller.isBlockingGameplay()) {
+            if (this.activeInteractable) {
+              this.controller.handleInteraction(this.activeInteractable);
+            }
+          } else if (e.code === 'Space' && !this.controller.isBlockingGameplay()) {
+            e.preventDefault();
+            if (this.onGround || this.isSwimming) {
+              this.playerVel.y = this.isSwimming ? 5.2 : 8.5;
+              this.onGround = false;
+              this.controller.sound.playSfx('jump');
+            }
+          } else if (e.code === 'KeyJ') {
+            if (this.controller.activeModalType === 'journal') this.controller.closeModal();
+            else if (!this.controller.isModalOpen()) this.controller.openModal('journal');
+          } else if (e.code === 'KeyI') {
+            if (this.controller.activeModalType === 'inventory') this.controller.closeModal();
+            else if (!this.controller.isModalOpen()) this.controller.openModal('inventory');
+          }
+        });
+
+        window.addEventListener('keyup', (e) => {
+          this.keys[e.code] = false;
+        });
+
+        this.canvas.addEventListener('mousedown', (e) => {
+          if (this.menuMode || this.cutsceneState) return;
+          this.isDraggingCam = true;
+          this.lastMouse = { x: e.clientX, y: e.clientY };
+        });
+
+        window.addEventListener('mousemove', (e) => {
+          if (!this.isDraggingCam) return;
+          const dx = e.clientX - this.lastMouse.x;
+          const dy = e.clientY - this.lastMouse.y;
+          this.lastMouse = { x: e.clientX, y: e.clientY };
+
+          const sens = 0.0055 * (this.controller.settings.camSensitivity || 1);
+          this.camYaw -= dx * sens;
+          this.camPitch = Math.max(0.12, Math.min(1.18, this.camPitch + dy * sens));
+        });
+
+        window.addEventListener('mouseup', () => {
+          this.isDraggingCam = false;
+        });
+
+        this.canvas.addEventListener('wheel', (e) => {
+          if (this.menuMode || this.cutsceneState) return;
+          e.preventDefault();
+          this.camDistance = Math.max(4.5, Math.min(20, this.camDistance + e.deltaY * 0.008));
+        }, { passive: false });
+      }
+
+      animateCharacterRig(charGroup, elapsed, isMoving, isSprinting, isSpeaking) {
+        if (!charGroup || !charGroup.userData) return;
+        const { leftLeg, rightLeg, leftArm, rightArm, headGroup, mouthGroup, mouthCavity, leftEyeGroup, rightEyeGroup, blinkOffset } = charGroup.userData;
+
+        const blinkCycle = (elapsed + (blinkOffset || 0)) % 3.8;
+        const eyeScaleY = blinkCycle > 3.64 ? 0.12 : 1;
+        if (leftEyeGroup) leftEyeGroup.scale.y = eyeScaleY;
+        if (rightEyeGroup) rightEyeGroup.scale.y = eyeScaleY;
+
+        if (leftLeg && rightLeg) {
+          const swing = isMoving ? Math.sin(this.walkCycle) * (isSprinting ? 0.72 : 0.52) : 0;
+          leftLeg.rotation.x = swing;
+          rightLeg.rotation.x = -swing;
+        }
+
+        if (isSpeaking) {
+          const talkWave = Math.abs(Math.sin(elapsed * 13));
+          if (mouthCavity) mouthCavity.scale.y = 0.8 + talkWave * 4.2;
+          if (mouthGroup) mouthGroup.scale.set(1.06, 1 + talkWave * 0.45, 1);
+          if (headGroup) {
+            headGroup.rotation.y = Math.sin(elapsed * 3.2) * 0.14;
+            headGroup.rotation.x = Math.sin(elapsed * 5.5) * 0.06;
+          }
+          if (leftArm && rightArm) {
+            leftArm.rotation.x = -0.65 + Math.sin(elapsed * 6.2) * 0.35;
+            leftArm.rotation.z = 0.25 + Math.cos(elapsed * 4.5) * 0.14;
+            rightArm.rotation.x = -0.82 + Math.cos(elapsed * 5.8) * 0.38;
+            rightArm.rotation.z = -0.28 + Math.sin(elapsed * 4.8) * 0.14;
+            if (leftArm.userData.elbow) leftArm.userData.elbow.rotation.x = -0.65 + Math.sin(elapsed * 7) * 0.28;
+            if (rightArm.userData.elbow) rightArm.userData.elbow.rotation.x = -0.75 + Math.cos(elapsed * 6.5) * 0.3;
+          }
+        } else {
+          if (mouthCavity) mouthCavity.scale.y = 0.6;
+          if (mouthGroup) mouthGroup.scale.set(1, 1, 1);
+          if (headGroup) {
+            headGroup.rotation.y = Math.sin(elapsed * 1.1 + (blinkOffset || 0)) * 0.06;
+            headGroup.rotation.x = 0;
+          }
+          if (leftArm && rightArm) {
+            const armSwing = isMoving ? Math.sin(this.walkCycle) * 0.45 : Math.sin(elapsed * 1.8) * 0.05;
+            leftArm.rotation.x = -armSwing;
+            leftArm.rotation.z = 0.12;
+            rightArm.rotation.x = armSwing;
+            rightArm.rotation.z = -0.12;
+            if (leftArm.userData.elbow) leftArm.userData.elbow.rotation.x = isMoving ? -0.35 : -0.15;
+            if (rightArm.userData.elbow) rightArm.userData.elbow.rotation.x = isMoving ? -0.35 : -0.15;
+          }
+        }
+      }
+
+      startOpeningCutscene(onComplete) {
+        this.cutsceneState = {
+          timer: 0,
+          duration: 6.4,
+          onComplete
+        };
+      }
+
+      update(dt) {
+        const elapsed = this.clock.getElapsedTime();
+
+        this.animatedProps.forEach((ap) => {
+          if (ap.type === 'windmill') {
+            ap.mesh.rotation.z += ap.speed * dt;
+          } else if (ap.type === 'flame') {
+            ap.mesh.scale.y = 0.85 + Math.sin(elapsed * 8 + ap.phase) * 0.25;
+          } else if (ap.type === 'boat') {
+            ap.mesh.position.y = ap.baseY + Math.sin(elapsed * 1.6) * 0.14;
+            ap.mesh.rotation.z = Math.sin(elapsed * 1.1) * 0.03;
+          } else if (ap.type === 'beacon') {
+            ap.mesh.position.y = ap.baseY + Math.sin(elapsed * 3) * 0.18;
+            ap.mesh.rotation.y += dt * 1.8;
+          } else if (ap.type === 'ring') {
+            ap.mesh.rotation.z += ap.speed * dt;
+          } else if (ap.type === 'gem') {
+            ap.mesh.position.y = ap.baseY + Math.sin(elapsed * 2.5) * 0.2;
+            ap.mesh.rotation.y += dt * 1.6;
+          } else if (ap.type === 'atom') {
+            ap.mesh.rotation.x += dt * 0.9;
+            ap.mesh.rotation.y += dt * ap.speed;
+          }
+        });
+
+        this.waterMeshes.forEach((wm, i) => {
+          wm.position.y = -0.25 + Math.sin(elapsed * 1.5 + i) * 0.08;
+        });
+
+        if (this.menuMode) {
+          this.menuAngle += dt * 0.18;
+          const camX = Math.cos(this.menuAngle) * 26;
+          const camZ = 12 + Math.sin(this.menuAngle) * 20;
+          this.camera.position.set(camX, 10.5, camZ);
+          this.camera.lookAt(0, 2.2, 8);
+          this.animateCharacterRig(this.playerGroup, elapsed, false, false, false);
+          return;
+        }
+
+        if (this.cutsceneState) {
+          this.cutsceneState.timer += dt;
+          const t = this.cutsceneState.timer;
+          const dur = this.cutsceneState.duration;
+
+          if (t < 3.2) {
+            const prog = t / 3.2;
+            this.camera.position.set(14 * (1 - prog) - 3.5 * prog, 7.2 - prog * 4.2, 27 - prog * 10);
+            this.camera.lookAt(0, 1.8, 12);
+            this.animateCharacterRig(this.playerGroup, elapsed, false, false, true);
+            if (this.playerGroup.userData.rightArm) {
+              this.playerGroup.userData.rightArm.rotation.x = -2.1;
+            }
+          } else {
+            const prog = (t - 3.2) / (dur - 3.2);
+            this.camera.position.set(2.8 + prog * 1.2, 2.45, 18.8 - prog * 0.6);
+            this.camera.lookAt(5, 1.85, 15);
+            const talesItem = this.interactables.find((i) => i.id === 'npc_tales');
+            if (talesItem && talesItem.mesh) {
+              this.animateCharacterRig(talesItem.mesh, elapsed, false, false, true);
+            }
+            this.animateCharacterRig(this.playerGroup, elapsed, false, false, false);
+          }
+
+          if (t >= dur) {
+            this.controller.sound.stopMimimiVoice();
+            const done = this.cutsceneState.onComplete;
+            this.cutsceneState = null;
+            if (done) done();
+          }
+          return;
+        }
+
+        const canMove = !this.controller.isBlockingGameplay();
+        let moveForward = 0;
+        let moveRight = 0;
+        if (canMove) {
+          if (this.keys['KeyW'] || this.keys['ArrowUp']) moveForward += 1;
+          if (this.keys['KeyS'] || this.keys['ArrowDown']) moveForward -= 1;
+          if (this.keys['KeyD'] || this.keys['ArrowRight']) moveRight += 1;
+          if (this.keys['KeyA'] || this.keys['ArrowLeft']) moveRight -= 1;
+        }
+
+        const isSprinting = canMove && (this.keys['ShiftLeft'] || this.keys['ShiftRight']);
+        const inWater = this.checkWaterAtPos(this.playerPos.x, this.playerPos.z);
+        this.isSwimming = inWater && this.playerPos.y <= 0.1;
+
+        const baseSpeed = this.isSwimming ? 5.2 : (isSprinting ? 11.2 : 7.2);
+        const inputLen = Math.hypot(moveForward, moveRight);
+
+        if (inputLen > 0) {
+          const nf = moveForward / inputLen;
+          const nr = moveRight / inputLen;
+
+          const forwardVec = new THREE.Vector3(-Math.sin(this.camYaw), 0, -Math.cos(this.camYaw));
+          const rightVec = new THREE.Vector3(Math.cos(this.camYaw), 0, -Math.sin(this.camYaw));
+
+          const wishDir = new THREE.Vector3()
+            .addScaledVector(forwardVec, nf)
+            .addScaledVector(rightVec, nr)
+            .normalize();
+
+          const resolved = this.resolveCollisions(
+            this.playerPos.x + wishDir.x * baseSpeed * dt,
+            this.playerPos.z + wishDir.z * baseSpeed * dt,
+            this.playerPos.y
+          );
+          this.playerPos.x = resolved.x;
+          this.playerPos.z = resolved.z;
+
+          const targetYaw = Math.atan2(wishDir.x, wishDir.z);
+          let diff = targetYaw - this.playerYaw;
+          while (diff > Math.PI) diff -= Math.PI * 2;
+          while (diff < -Math.PI) diff += Math.PI * 2;
+          this.playerYaw += diff * Math.min(1, dt * 13);
+
+          this.walkCycle += dt * (isSprinting ? 15 : 10);
+          if (this.onGround && Math.floor(this.walkCycle) !== Math.floor(this.walkCycle - dt * (isSprinting ? 15 : 10))) {
+            this.controller.sound.playSfx('step');
+          }
+        } else {
+          this.walkCycle = 0;
+        }
+
+        const supportY = this.getSupportHeight(this.playerPos.x, this.playerPos.z, this.playerPos.y);
+        const floorY = this.isSwimming ? -0.55 : supportY;
+        const gravity = this.isSwimming ? 11 : 22;
+
+        if (!this.onGround || this.playerPos.y > floorY) {
+          this.playerVel.y -= gravity * dt;
+          this.playerPos.y += this.playerVel.y * dt;
+          if (this.playerPos.y <= floorY) {
+            this.playerPos.y = floorY;
+            this.playerVel.y = 0;
+            this.onGround = true;
+          }
+        } else {
+          this.playerPos.y = floorY;
+          this.playerVel.y = 0;
+          this.onGround = true;
+        }
+
+        const { shard } = this.playerGroup.userData;
+        this.animateCharacterRig(
+          this.playerGroup,
+          elapsed,
+          inputLen > 0,
+          isSprinting,
+          this.speakingNpcId === 'player'
+        );
+        if (shard) {
+          shard.position.y = 1.56 + Math.sin(elapsed * 3.2) * 0.12;
+          shard.rotation.y += dt * 2.2;
+        }
+
+        this.interactables.forEach((item) => {
+          if ((item.kind === 'npc' || item.kind === 'villager') && item.mesh) {
+            const isSpeaking = this.speakingNpcId === item.id;
+            if (isSpeaking) {
+              const lookAngle = Math.atan2(this.playerPos.x - item.pos.x, this.playerPos.z - item.pos.z);
+              item.mesh.rotation.y = lookAngle;
+            }
+            this.animateCharacterRig(item.mesh, elapsed, false, false, isSpeaking);
+          }
+        });
+
+        this.playerGroup.position.copy(this.playerPos);
+        this.playerGroup.rotation.y = this.playerYaw;
+
+        const detectedReg = this.detectRegionFromPos(this.playerPos.x, this.playerPos.z);
+        this.applyRegionTheme(detectedReg, true);
+
+        const targetLook = new THREE.Vector3(this.playerPos.x, this.playerPos.y + 1.8, this.playerPos.z);
+        const horizDist = Math.cos(this.camPitch) * this.camDistance;
+        const vertDist = Math.sin(this.camPitch) * this.camDistance;
+        const camOffset = new THREE.Vector3(
+          Math.sin(this.camYaw) * horizDist,
+          vertDist,
+          Math.cos(this.camYaw) * horizDist
+        );
+
+        const desiredCamPos = targetLook.clone().add(camOffset);
+        desiredCamPos.y = Math.max(1.2, desiredCamPos.y);
+        this.camera.position.lerp(desiredCamPos, Math.min(1, dt * 10));
+        this.camera.lookAt(targetLook);
+
+        let nearest = null;
+        let bestDist = Infinity;
+        for (const item of this.interactables) {
+          if (item.kind === 'collectible' && this.controller.state.inventory.includes(item.data.itemId)) {
+            continue;
+          }
+          const dist = Math.hypot(this.playerPos.x - item.pos.x, this.playerPos.z - item.pos.z);
+          if (dist <= item.radius && dist < bestDist) {
+            bestDist = dist;
+            nearest = item;
+          }
+        }
+        this.activeInteractable = nearest;
+        this.controller.updateInteractionPrompt(nearest);
+        this.controller.updateHUDStatus(this.playerPos, this.isSwimming);
+      }
+
+      render() {
+        const dt = Math.min(0.05, this.clock.getDelta());
+        this.update(dt);
+        this.renderer.render(this.scene, this.camera);
+      }
+    }
+
+    class GameController {
+      constructor() {
+        this.sound = new SoundEngine();
+        this.settings = {
+          masterVolume: 0.75,
+          musicVolume: 0.45,
+          ambientVolume: 0.5,
+          sfxVolume: 0.8,
+          graphicsQuality: 'alta',
+          resolutionScale: 1,
+          camSensitivity: 1,
+          subtitles: true,
+          highContrastText: false
+        };
+
+        this.state = this.createFreshState();
+        this.activeModalType = null;
+        this.activeDialogue = null;
+        this.activePuzzle = null;
+        this.inGameMode = false;
+        this.paused = false;
+        this.typewriterTimer = null;
+
+        this.cacheUI();
+        this.bindUI();
+        this.initStorageAndCheckSave();
+
+        this.engine = new WorldEngine3D(document.getElementById('world-canvas'), this);
+        this.loop();
+      }
+
+      createFreshState() {
+        return {
+          region: 'mileto',
+          visitedRegions: ['mileto'],
+          xp: 0,
+          wisdom: 0,
+          abilities: {
+            observacao: true,
+            raciocinio: false,
+            memoria: false,
+            investigacao: false,
+            conhecimento: false
+          },
+          metPhilosophers: [],
+          solvedPuzzles: [],
+          inventory: ['item_fragmento_arche'],
+          quests: JSON.parse(JSON.stringify(INITIAL_QUESTS)),
+          finalBossDefeated: false,
+          savedAt: null
+        };
+      }
+
+      cacheUI() {
+        this.mainMenu = document.getElementById('main-menu');
+        this.gameHud = document.getElementById('game-hud');
+        this.modalOverlay = document.getElementById('modal-overlay');
+        this.modalPanel = document.getElementById('modal-panel');
+        this.modalTitle = document.getElementById('modal-title');
+        this.modalBody = document.getElementById('modal-body');
+        this.modalDialogue = document.getElementById('modal-dialogue');
+        this.modalPuzzle = document.getElementById('modal-puzzle');
+        this.modalEnding = document.getElementById('modal-ending');
+        this.interactionPrompt = document.getElementById('interaction-prompt');
+        this.interactionPromptText = document.getElementById('interaction-prompt-text');
+        this.subtitlesBar = document.getElementById('subtitles-bar');
+        this.minimapCanvas = document.getElementById('minimap-canvas');
+        this.minimapCtx = this.minimapCanvas.getContext('2d');
+      }
+
+      bindUI() {
+        document.getElementById('btn-new-game').addEventListener('click', () => {
+          this.sound.init();
+          this.sound.playSfx('discovery');
+          this.startNewGame();
+        });
+
+        document.getElementById('btn-continue-game').addEventListener('click', async () => {
+          this.sound.init();
+          const loaded = await this.loadFromStorage();
+          if (loaded) {
+            this.enterGameWorld(true);
+            this.showToast('Expedição continuada.', 'cyan');
+          } else {
+            this.startNewGame();
+          }
+        });
+
+        document.getElementById('btn-load-game').addEventListener('click', () => {
+          this.sound.init();
+          this.openModal('saves');
+        });
+
+        document.getElementById('btn-menu-settings').addEventListener('click', () => {
+          this.sound.init();
+          this.openModal('settings');
+        });
+
+        document.getElementById('btn-credits').addEventListener('click', () => {
+          this.sound.init();
+          this.openModal('credits');
+        });
+
+        document.getElementById('btn-exit-menu').addEventListener('click', () => {
+          this.sound.init();
+          this.mainMenu.classList.add('hidden');
+          this.engine.menuMode = false;
+          this.gameHud.classList.remove('hidden');
+          this.inGameMode = true;
+          this.refreshHUD();
+          this.showToast('Modo livre na Grécia Antiga ativado. Pressione Esc para pausar.', 'gold');
+        });
+
+        document.getElementById('hud-btn-journal').addEventListener('click', () => this.openModal('journal'));
+        document.getElementById('hud-btn-inventory').addEventListener('click', () => this.openModal('inventory'));
+        document.getElementById('hud-btn-quests').addEventListener('click', () => this.openModal('quests'));
+        document.getElementById('hud-btn-travel').addEventListener('click', () => this.openModal('travel'));
+        document.getElementById('hud-btn-pause').addEventListener('click', () => this.openModal('pause'));
+
+        document.getElementById('modal-close').addEventListener('click', () => this.closeModal());
+        this.modalOverlay.addEventListener('click', (e) => {
+          if (e.target === this.modalOverlay) this.closeModal();
+        });
+
+        document.getElementById('dialogue-close-btn').addEventListener('click', () => this.closeDialogue());
+
+        document.getElementById('ending-continue-explore').addEventListener('click', () => {
+          this.modalEnding.classList.add('hidden');
+        });
+
+        document.getElementById('ending-to-menu').addEventListener('click', () => {
+          this.modalEnding.classList.add('hidden');
+          this.returnToMainMenu();
+        });
+      }
+
+      enterGameWorld(resumeExisting = false) {
+        this.mainMenu.classList.add('hidden');
+        this.gameHud.classList.remove('hidden');
+        this.inGameMode = true;
+        if (this.engine) {
+          this.engine.menuMode = false;
+          if (!resumeExisting) {
+            this.engine.camYaw = 0;
+            this.engine.camPitch = 0.34;
+            this.engine.camDistance = 9.5;
+          }
+        }
+        this.refreshHUD();
+      }
+
+      async initStorageAndCheckSave() {
+        const statusEl = document.getElementById('menu-save-status');
+        const hasSave = await this.hasSavedGame();
+        if (hasSave) {
+          statusEl.innerHTML = 'Registro encontrado: <strong class="text-amber-200">Expedição Pronta</strong>. Você pode continuar ou carregar seu progresso.';
+        } else {
+          statusEl.innerHTML = 'Nenhum salvamento anterior. Inicie <strong class="text-amber-200">Novo Jogo</strong> para começar em Mileto.';
+        }
+      }
+
+      openIndexedDB() {
+        return new Promise((resolve) => {
+          try {
+            const req = indexedDB.open('ArcheOrigemDeTudoDB', 1);
+            req.onupgradeneeded = () => {
+              const db = req.result;
+              if (!db.objectStoreNames.contains('saves')) {
+                db.createObjectStore('saves', { keyPath: 'slot' });
+              }
+            };
+            req.onsuccess = () => resolve(req.result);
+            req.onerror = () => resolve(null);
+          } catch (_) {
+            resolve(null);
+          }
+        });
+      }
+
+      async hasSavedGame() {
+        if (window.__archeMemorySave) return true;
+        const db = await this.openIndexedDB();
+        if (!db) return false;
+        return new Promise((resolve) => {
+          try {
+            const tx = db.transaction('saves', 'readonly');
+            const store = tx.objectStore('saves');
+            const req = store.get('main_save');
+            req.onsuccess = () => resolve(Boolean(req.result));
+            req.onerror = () => resolve(false);
+          } catch (_) {
+            resolve(false);
+          }
+        });
+      }
+
+      async saveGame(label = 'Salvamento Manual') {
+        this.state.savedAt = new Date().toLocaleString('pt-BR');
+        this.state.region = this.engine ? this.engine.currentRegionId : this.state.region;
+        const payload = {
+          slot: 'main_save',
+          label,
+          savedAt: this.state.savedAt,
+          data: JSON.parse(JSON.stringify(this.state)),
+          pos: this.engine ? {
+            x: this.engine.playerPos.x,
+            y: this.engine.playerPos.y,
+            z: this.engine.playerPos.z
+          } : { x: 0, y: 0, z: 12 }
+        };
+        window.__archeMemorySave = payload;
+
+        const db = await this.openIndexedDB();
+        if (db) {
+          try {
+            const tx = db.transaction('saves', 'readwrite');
+            tx.objectStore('saves').put(payload);
+          } catch (_) {}
+        }
+        this.showToast(`${label} concluído (${this.state.savedAt}).`, 'emerald');
+      }
+
+      async loadFromStorage() {
+        let payload = window.__archeMemorySave || null;
+        if (!payload) {
+          const db = await this.openIndexedDB();
+          if (db) {
+            payload = await new Promise((resolve) => {
+              try {
+                const tx = db.transaction('saves', 'readonly');
+                const req = tx.objectStore('saves').get('main_save');
+                req.onsuccess = () => resolve(req.result || null);
+                req.onerror = () => resolve(null);
+              } catch (_) {
+                resolve(null);
+              }
+            });
+          }
+        }
+        if (!payload || !payload.data) return false;
+
+        this.state = Object.assign(this.createFreshState(), payload.data);
+        if (this.engine && payload.pos) {
+          this.engine.playerPos.set(payload.pos.x, payload.pos.y, payload.pos.z);
+          this.engine.playerGroup.position.copy(this.engine.playerPos);
+          this.engine.applyRegionTheme(this.state.region || 'mileto', false);
+        }
+        return true;
+      }
+
+      typeWrittenDialogue(targetEl, fullText, pitchBase = 215, isPhilosopher = true, onDone = null) {
+        clearInterval(this.typewriterTimer);
+        this.sound.startMimimiVoice(pitchBase, isPhilosopher);
+        targetEl.textContent = '';
+        let i = 0;
+
+        this.typewriterTimer = setInterval(() => {
+          if (i < fullText.length) {
+            targetEl.textContent += fullText[i];
+            i++;
+          } else {
+            clearInterval(this.typewriterTimer);
+            this.typewriterTimer = null;
+            this.sound.stopMimimiVoice();
+            if (onDone) onDone();
+          }
+        }, 24);
+      }
+
+      startNewGame() {
+        this.state = this.createFreshState();
+        if (this.engine) {
+          this.engine.playerPos.set(0, 0, 12);
+          this.engine.playerVel.set(0, 0, 0);
+          this.engine.playerGroup.position.copy(this.engine.playerPos);
+          this.engine.applyRegionTheme('mileto', false);
+        }
+        this.enterGameWorld(false);
+        this.saveGame('Salvamento Inicial');
+        this.paused = true;
+
+        const line1 = 'Mileto, Grécia Antiga — Ao erguer o Fragmento de Arché no porto, o jovem aprendiz sente o chamado da investigação enquanto O Caos embaralha as antigas memórias.';
+        const line2 = 'Tales de Mileto observa o cais e orienta: caminhe com WASD até mim, use o radar no topo para achar enigmas e relíquias, e pressione E para conversar.';
+
+        this.modalDialogue.classList.remove('hidden');
+        document.getElementById('dialogue-portrait').textContent = 'ΑΡΧ';
+        document.getElementById('dialogue-speaker').textContent = 'Abertura • Porto de Mileto';
+        document.getElementById('dialogue-role').textContent = 'Cena de Abertura • Grécia Antiga';
+        const textEl = document.getElementById('dialogue-text');
+        const choicesEl = document.getElementById('dialogue-choices');
+        choicesEl.innerHTML = '';
+
+        if (this.engine) {
+          this.engine.speakingNpcId = 'player';
+          this.engine.startOpeningCutscene(() => {
+            if (this.engine) this.engine.speakingNpcId = 'npc_tales';
+            document.getElementById('dialogue-portrait').textContent = 'Θ';
+            document.getElementById('dialogue-speaker').textContent = 'Tales de Mileto';
+            document.getElementById('dialogue-role').textContent = 'Guia de Mileto • A Água como Arché';
+            this.typeWrittenDialogue(textEl, line2, 185, true, () => {
+              choicesEl.innerHTML = '';
+              const startBtn = document.createElement('button');
+              startBtn.className = 'greek-btn small primary justify-start';
+              startBtn.textContent = 'Iniciar Exploração em Mileto';
+              startBtn.onclick = () => {
+                this.sound.playSfx('open');
+                this.closeDialogue();
+              };
+              choicesEl.appendChild(startBtn);
+            });
+          });
+        }
+
+        this.typeWrittenDialogue(textEl, line1, 245, false);
+        this.refreshHUD();
+      }
+
+      returnToMainMenu() {
+        this.closeModal();
+        this.closeDialogue();
+        this.closePuzzle();
+        this.inGameMode = false;
+        this.paused = false;
+        this.engine.menuMode = true;
+        this.gameHud.classList.add('hidden');
+        this.mainMenu.classList.remove('hidden');
+        this.initStorageAndCheckSave();
+      }
+
+      isModalOpen() {
+        return !this.modalOverlay.classList.contains('hidden')
+          || !this.modalDialogue.classList.contains('hidden')
+          || !this.modalPuzzle.classList.contains('hidden')
+          || !this.modalEnding.classList.contains('hidden');
+      }
+
+      isBlockingGameplay() {
+        return !this.inGameMode || this.paused || this.isModalOpen();
+      }
+
+      handleEscapeKey() {
+        if (!this.modalPuzzle.classList.contains('hidden')) {
+          this.closePuzzle();
+          return;
+        }
+        if (!this.modalDialogue.classList.contains('hidden')) {
+          this.closeDialogue();
+          return;
+        }
+        if (!this.modalOverlay.classList.contains('hidden')) {
+          this.closeModal();
+          return;
+        }
+        if (this.inGameMode) {
+          this.openModal('pause');
+        }
+      }
+
+      showToast(msg, tone = 'gold') {
+        const stack = document.getElementById('toast-stack');
+        const el = document.createElement('div');
+        const borderMap = {
+          gold: 'border-amber-300/60 text-amber-100',
+          cyan: 'border-cyan-300/60 text-cyan-100',
+          emerald: 'border-emerald-300/60 text-emerald-100',
+          crimson: 'border-rose-400/60 text-rose-100'
+        };
+        el.className = `toast-item greek-frame px-4 py-2.5 text-xs ${borderMap[tone] || borderMap.gold}`;
+        el.textContent = msg;
+        stack.appendChild(el);
+        setTimeout(() => el.remove(), 3350);
+      }
+
+      showSubtitle(text, duration = 5200) {
+        if (!this.settings.subtitles || !text) return;
+        if (!this.modalDialogue.classList.contains('hidden')) return;
+        this.subtitlesBar.textContent = text;
+        this.subtitlesBar.classList.add('visible');
+        clearTimeout(this.subTimer);
+        this.subTimer = setTimeout(() => {
+          this.subtitlesBar.classList.remove('visible');
+        }, duration);
+      }
+
+      updateInteractionPrompt(item) {
+        if (!item) {
+          this.interactionPrompt.classList.add('hidden');
+          return;
+        }
+        this.interactionPrompt.classList.remove('hidden');
+        this.interactionPromptText.textContent = item.label;
+      }
+
+      onEnterRegion(reg) {
+        if (!this.state.visitedRegions.includes(reg.id)) {
+          this.state.visitedRegions.push(reg.id);
+          this.grantProgression(35, 5, `Nova região descoberta: ${reg.name}`);
+        }
+        this.refreshHUD();
+        this.showSubtitle(`${reg.name} — ${reg.subtitle}`);
+      }
+
+      grantProgression(xpAmount, wisdomAmount, reason = '') {
+        this.state.xp += xpAmount;
+        this.state.wisdom += wisdomAmount;
+
+        const unlocked = [];
+        if (this.state.wisdom >= 15 && !this.state.abilities.raciocinio) {
+          this.state.abilities.raciocinio = true;
+          unlocked.push('Raciocínio');
+        }
+        if (this.state.wisdom >= 30 && !this.state.abilities.memoria) {
+          this.state.abilities.memoria = true;
+          unlocked.push('Memória');
+        }
+        if (this.state.wisdom >= 50 && !this.state.abilities.investigacao) {
+          this.state.abilities.investigacao = true;
+          unlocked.push('Investigação');
+        }
+        if (this.state.wisdom >= 75 && !this.state.abilities.conhecimento) {
+          this.state.abilities.conhecimento = true;
+          unlocked.push('Conhecimento');
+        }
+
+        if (reason) {
+          this.showToast(`${reason} (+${xpAmount} XP, +${wisdomAmount} Sabedoria)`, 'gold');
+        }
+        if (unlocked.length > 0) {
+          this.sound.playSfx('discovery');
+          this.showToast(`Habilidade intelectual desenvolvida: ${unlocked.join(', ')}!`, 'emerald');
+        }
+        this.refreshHUD();
+      }
+
+      updateQuestProgress(questId, increment = 1) {
+        const q = this.state.quests.find((item) => item.id === questId);
+        if (!q || q.completed) return;
+        q.steps = Math.min(q.maxSteps, q.steps + increment);
+        if (q.steps >= q.maxSteps) {
+          q.completed = true;
+          this.sound.playSfx('discovery');
+          this.grantProgression(q.rewardXp, q.rewardWisdom, `Missão concluída: ${q.title}`);
+          this.saveGame('Salvamento Automático de Missão');
+        }
+        this.refreshHUD();
+      }
+
+      handleInteraction(item) {
+        if (item.kind === 'npc' || item.kind === 'villager') {
+          this.openDialogue(item.data);
+        } else if (item.kind === 'puzzle') {
+          this.openPuzzle(item.data.puzzleId);
+        } else if (item.kind === 'collectible') {
+          const id = item.data.itemId;
+          if (!this.state.inventory.includes(id)) {
+            this.state.inventory.push(id);
+            if (item.mesh) item.mesh.visible = false;
+            this.sound.playSfx('collect');
+            this.grantProgression(45, 8, 'Relíquia / Manuscrito obtido');
+            this.updateQuestProgress('q_side_1', 1);
+            const info = COLLECTIBLES_CATALOG.find((c) => c.id === id);
+            if (info) this.showSubtitle(`${info.name}: ${info.desc}`, 6500);
+          }
+        }
+      }
+
+      openDialogue(cfg) {
+        this.paused = true;
+        this.sound.playSfx('open');
+        this.modalDialogue.classList.remove('hidden');
+        if (this.engine) this.engine.speakingNpcId = cfg.id || null;
+        const textEl = document.getElementById('dialogue-text');
+        const choicesEl = document.getElementById('dialogue-choices');
+        choicesEl.innerHTML = '';
+
+        if (cfg.kind === 'npc' && cfg.philosopher) {
+          const phil = cfg.philosopher;
+          if (!this.state.metPhilosophers.includes(phil.id)) {
+            this.state.metPhilosophers.push(phil.id);
+            this.grantProgression(50, 10, `Conheceu ${phil.name}`);
+            this.updateQuestProgress('q_know_1', 1);
+          }
+
+          document.getElementById('dialogue-portrait').textContent = phil.monogram;
+          document.getElementById('dialogue-speaker').textContent = phil.name;
+          document.getElementById('dialogue-role').textContent = `${phil.origin} • ${phil.period} • Princípio: ${phil.principle}`;
+          this.typeWrittenDialogue(textEl, phil.greeting, 185, true);
+
+          const btnTheory = document.createElement('button');
+          btnTheory.className = 'greek-btn small justify-start';
+          btnTheory.textContent = 'Perguntar sobre sua teoria filosófica';
+          btnTheory.onclick = () => {
+            this.typeWrittenDialogue(textEl, phil.theory, 182, true);
+          };
+
+          const btnRelations = document.createElement('button');
+          btnRelations.className = 'greek-btn small justify-start';
+          btnRelations.textContent = 'Como essa ideia dialoga com outros pensadores?';
+          btnRelations.onclick = () => {
+            this.typeWrittenDialogue(textEl, phil.relations, 190, true);
+          };
+
+          const btnPuzzle = document.createElement('button');
+          btnPuzzle.className = 'greek-btn small primary justify-start';
+          btnPuzzle.textContent = 'Investigar o enigma desta região';
+          btnPuzzle.onclick = () => {
+            this.sound.stopMimimiVoice();
+            const reg = REGIONS_DATA[this.engine.currentRegionId];
+            this.closeDialogue();
+            if (reg && reg.puzzleId) this.openPuzzle(reg.puzzleId);
+          };
+
+          choicesEl.append(btnTheory, btnRelations, btnPuzzle);
+        } else {
+          document.getElementById('dialogue-portrait').textContent = 'ΠΟΛ';
+          document.getElementById('dialogue-speaker').textContent = cfg.name || 'Habitante';
+          document.getElementById('dialogue-role').textContent = cfg.role || 'Grécia Antiga';
+          this.typeWrittenDialogue(textEl, cfg.line, 235, false);
+        }
+      }
+
+      closeDialogue() {
+        clearInterval(this.typewriterTimer);
+        this.typewriterTimer = null;
+        this.sound.stopMimimiVoice();
+        this.sound.playSfx('close');
+        this.modalDialogue.classList.add('hidden');
+        if (this.engine) this.engine.speakingNpcId = null;
+        this.paused = false;
+      }
+
+      openPuzzle(puzzleId) {
+        const puz = PUZZLES_DATA[puzzleId];
+        if (!puz) return;
+        this.paused = true;
+        this.activePuzzle = puz;
+        this.modalPuzzle.classList.remove('hidden');
+
+        const box = document.getElementById('puzzle-content');
+        const hasReasoning = this.state.abilities.raciocinio || this.state.abilities.observacao;
+
+        box.innerHTML = `
+          <div class="flex items-start justify-between gap-3 border-b border-amber-300/25 pb-3">
+            <div>
+              <div class="text-xs uppercase tracking-wider text-cyan-300 font-semibold">${puz.philosopher} • ${puz.concept}</div>
+              <h3 class="font-greek text-xl text-amber-200 font-bold mt-1">${puz.title}</h3>
+            </div>
+            <button id="puz-close-x" class="greek-btn small">Sair</button>
+          </div>
+
+          <p class="text-sm md:text-base text-stone-100 leading-relaxed">${puz.prompt}</p>
+
+          ${hasReasoning ? `
+            <div class="bg-cyan-950/45 border border-cyan-400/35 rounded-lg p-3 text-xs text-cyan-100">
+              <strong class="font-greek text-cyan-300">Pista de Análise:</strong> ${puz.hint}
+            </div>
+          ` : `
+            <div class="text-xs text-stone-400 italic">
+              Desenvolva Sabedoria resolvendo desafios e conversando com filósofos para ativar pistas extras de análise.
+            </div>
+          `}
+
+          <div id="puz-options" class="flex flex-col gap-2.5 mt-1"></div>
+          <div id="puz-feedback" class="hidden rounded-xl p-4 text-sm border"></div>
+        `;
+
+        document.getElementById('puz-close-x').onclick = () => this.closePuzzle();
+
+        const optsWrap = document.getElementById('puz-options');
+        puz.options.forEach((opt, idx) => {
+          const btn = document.createElement('button');
+          btn.className = 'greek-btn small justify-start text-left leading-snug py-3 px-4';
+          btn.style.textTransform = 'none';
+          btn.style.fontFamily = 'var(--font-body)';
+          btn.style.fontSize = '0.92rem';
+          btn.innerHTML = `<strong class="text-amber-300 mr-1">${String.fromCharCode(65 + idx)}.</strong> ${opt.label}`;
+          btn.onclick = () => this.evaluatePuzzleOption(puz, opt);
+          optsWrap.appendChild(btn);
+        });
+      }
+
+      evaluatePuzzleOption(puz, opt) {
+        const fb = document.getElementById('puz-feedback');
+        fb.classList.remove('hidden');
+
+        if (opt.correct) {
+          this.sound.playSfx('discovery');
+          fb.className = 'rounded-xl p-4 text-sm border border-emerald-400/60 bg-emerald-950/45 text-emerald-100 flex flex-col gap-3';
+
+          const firstTime = !this.state.solvedPuzzles.includes(puz.id);
+          if (firstTime) {
+            this.state.solvedPuzzles.push(puz.id);
+            this.grantProgression(puz.rewardXp, puz.rewardWisdom, `Enigma resolvido: ${puz.title}`);
+            this.updateQuestProgress('q_main_1', puz.id === 'puzzle_mileto_canais' ? 1 : 0);
+            this.updateQuestProgress('q_main_2', 1);
+            if (puz.unlocksItem && !this.state.inventory.includes(puz.unlocksItem)) {
+              this.state.inventory.push(puz.unlocksItem);
+              const item = COLLECTIBLES_CATALOG.find((c) => c.id === puz.unlocksItem);
+              if (item) this.showToast(`Item obtido: ${item.name}`, 'cyan');
+            }
+            this.saveGame('Salvamento Automático');
+          }
+
+          fb.innerHTML = `
+            <div>${opt.feedback}</div>
+            <div class="flex flex-wrap gap-2 pt-1">
+              ${puz.isFinalBoss ? `
+                <button id="puz-finish-campaign" class="greek-btn small primary">Concluir Jornada em Arché</button>
+              ` : `
+                <button id="puz-done-btn" class="greek-btn small accent-emerald">Prosseguir Exploração</button>
+              `}
+            </div>
+          `;
+
+          const doneBtn = document.getElementById('puz-done-btn');
+          if (doneBtn) doneBtn.onclick = () => this.closePuzzle();
+
+          const finishBtn = document.getElementById('puz-finish-campaign');
+          if (finishBtn) {
+            finishBtn.onclick = () => {
+              this.state.finalBossDefeated = true;
+              this.updateQuestProgress('q_main_3', 1);
+              this.closePuzzle();
+              this.openEndingScreen();
+            };
+          }
+        } else {
+          this.sound.playSfx('error');
+          fb.className = 'rounded-xl p-4 text-sm border border-rose-400/60 bg-rose-950/45 text-rose-100 flex flex-col gap-2';
+          fb.innerHTML = `<div>${opt.feedback}</div><div class="text-xs text-rose-200/85">Reavalie os argumentos e tente novamente.</div>`;
+        }
+      }
+
+      closePuzzle() {
+        this.modalPuzzle.classList.add('hidden');
+        this.activePuzzle = null;
+        this.paused = false;
+      }
+
+      openEndingScreen() {
+        this.modalEnding.classList.remove('hidden');
+        const summary = document.getElementById('ending-summary');
+        summary.innerHTML = `
+          <div><div class="text-amber-300 font-greek font-bold text-base">${this.state.metPhilosophers.length}/${Object.keys(PHILOSOPHERS).length}</div><div class="text-stone-300">Filósofos</div></div>
+          <div><div class="text-cyan-300 font-greek font-bold text-base">${this.state.solvedPuzzles.length}/${Object.keys(PUZZLES_DATA).length}</div><div class="text-stone-300">Enigmas</div></div>
+          <div><div class="text-emerald-300 font-greek font-bold text-base">${this.state.wisdom}</div><div class="text-stone-300">Sabedoria</div></div>
+        `;
+      }
+
+      openModal(type) {
+        this.sound.playSfx('open');
+        this.activeModalType = type;
+        this.paused = true;
+        this.modalOverlay.classList.remove('hidden');
+        const body = document.getElementById('modal-body');
+        const title = document.getElementById('modal-title');
+
+        if (type === 'journal') {
+          title.textContent = 'Diário Filosófico & Linha do Pensamento';
+          const listHtml = Object.values(PHILOSOPHERS).map((p) => {
+            const met = this.state.metPhilosophers.includes(p.id);
+            return `
+              <div class="rounded-xl p-4 border ${met ? 'border-amber-300/45 bg-black/35' : 'border-stone-700/60 bg-black/20 opacity-75'} flex flex-col gap-1.5">
+                <div class="flex items-center justify-between gap-2 flex-wrap">
+                  <div class="font-greek text-base text-amber-200 font-bold">${p.name} <span class="text-xs font-normal text-stone-400">(${p.period})</span></div>
+                  <span class="text-xs px-2.5 py-0.5 rounded bg-amber-500/20 border border-amber-300/35 text-amber-200">${p.principle}</span>
+                </div>
+                <div class="text-xs text-cyan-300/90">${p.origin} • ${met ? 'Encontrado na jornada' : 'Ainda não encontrado no mapa'}</div>
+                <p class="text-sm text-stone-200 leading-relaxed mt-1">${p.theory}</p>
+                <div class="text-xs text-stone-300"><strong class="text-amber-200">Conceitos:</strong> ${p.concepts.join(' • ')}</div>
+                <div class="text-xs text-stone-400"><strong class="text-stone-300">Relação histórica e conceitual:</strong> ${p.relations}</div>
+              </div>
+            `;
+          }).join('');
+
+          body.innerHTML = `
+            <div class="mb-5 rounded-xl p-4 bg-amber-950/25 border border-amber-300/30">
+              <div class="font-greek text-sm text-amber-300 font-bold mb-2">LINHA DO PENSAMENTO PRÉ-SOCRÁTICO</div>
+              <p class="text-xs md:text-sm text-stone-200 leading-relaxed">
+                <strong>1. Escola de Mileto (Tales, Anaximandro, Anaxímenes):</strong> busca por um princípio natural (água, ápeiron, ar) além do mito. •
+                <strong>2. Crítica e Mudança (Xenófanes, Heráclito):</strong> questionamento de representações humanas e ênfase no devir constante. •
+                <strong>3. Eleatas (Parmênides, Zenão):</strong> foco na unidade e coerência do Ser e nos paradoxos do movimento. •
+                <strong>4. Pluralistas e Atomistas (Empédocles, Pitágoras, Anaxágoras, Leucipo e Demócrito):</strong> múltiplos elementos/raízes, proporção matemática, Nous ordenador e átomos no vazio.
+              </p>
+            </div>
+            <div class="flex flex-col gap-3">${listHtml}</div>
+          `;
+        } else if (type === 'inventory') {
+          title.textContent = 'Inventário, Colecionáveis & Habilidades';
+          const itemsHtml = this.state.inventory.map((id) => {
+            const item = COLLECTIBLES_CATALOG.find((c) => c.id === id);
+            if (!item) return '';
+            return `
+              <div class="rounded-xl p-3.5 border border-amber-300/35 bg-black/35 flex flex-col gap-1">
+                <div class="flex items-center justify-between text-xs">
+                  <span class="font-greek text-sm text-amber-200 font-bold">${item.name}</span>
+                  <span class="text-cyan-300">${item.category} • ${item.region}</span>
+                </div>
+                <p class="text-xs md:text-sm text-stone-200 leading-relaxed">${item.desc}</p>
+              </div>
+            `;
+          }).join('');
+
+          const abList = [
+            ['Observação', this.state.abilities.observacao, 'Identifica pistas e elementos relevantes no cenário.'],
+            ['Raciocínio', this.state.abilities.raciocinio, 'Libera pistas de análise em enigmas e mecanismos.'],
+            ['Memória', this.state.abilities.memoria, 'Auxilia na recordação de conceitos e argumentos.'],
+            ['Investigação', this.state.abilities.investigacao, 'Aprofunda a leitura de relações entre pensadores.'],
+            ['Conhecimento', this.state.abilities.conhecimento, 'Consolida a síntese filosófica da campanha.']
+          ];
+
+          body.innerHTML = `
+            <div class="grid grid-cols-1 md:grid-cols-2 gap-5">
+              <div class="flex flex-col gap-3">
+                <div class="font-greek text-sm text-amber-300 font-bold">MANUSCRITOS E ARTEFATOS (${this.state.inventory.length})</div>
+                ${itemsHtml || '<div class="text-sm text-stone-400">Nenhum item coletado ainda.</div>'}
+              </div>
+              <div class="flex flex-col gap-3">
+                <div class="font-greek text-sm text-cyan-300 font-bold">DESENVOLVIMENTO INTELECTUAL</div>
+                ${abList.map(([name, active, desc]) => `
+                  <div class="rounded-xl p-3 border ${active ? 'border-emerald-400/50 bg-emerald-950/25' : 'border-stone-700 bg-black/25 opacity-65'}">
+                    <div class="flex justify-between items-center text-xs font-greek font-bold">
+                      <span class="text-amber-100">${name}</span>
+                      <span class="${active ? 'text-emerald-300' : 'text-stone-400'}">${active ? 'ATIVO' : 'EM DESENVOLVIMENTO'}</span>
+                    </div>
+                    <div class="text-xs text-stone-300 mt-1">${desc}</div>
+                  </div>
+                `).join('')}
+              </div>
+            </div>
+          `;
+        } else if (type === 'quests') {
+          title.textContent = 'Registro de Missões';
+          body.innerHTML = `
+            <div class="flex flex-col gap-3">
+              ${this.state.quests.map((q) => {
+                const pct = Math.round((q.steps / q.maxSteps) * 100);
+                return `
+                  <div class="rounded-xl p-4 border ${q.completed ? 'border-emerald-400/50 bg-emerald-950/25' : 'border-amber-300/35 bg-black/35'} flex flex-col gap-1.5">
+                    <div class="flex items-center justify-between gap-2 flex-wrap">
+                      <span class="font-greek text-sm text-amber-200 font-bold">[${q.category}] ${q.title}</span>
+                      <span class="text-xs ${q.completed ? 'text-emerald-300 font-semibold' : 'text-cyan-300'}">${q.completed ? 'Concluída' : `${q.steps}/${q.maxSteps}`}</span>
+                    </div>
+                    <p class="text-xs md:text-sm text-stone-200">${q.description}</p>
+                    <div class="text-xs text-amber-200/90"><strong>Objetivo:</strong> ${q.objective}</div>
+                    <div class="w-full h-1.5 bg-slate-900 rounded-full overflow-hidden mt-1">
+                      <div class="h-full bg-amber-400" style="width:${pct}%;"></div>
+                    </div>
+                  </div>
+                `;
+              }).join('')}
+            </div>
+          `;
+        } else if (type === 'travel') {
+          title.textContent = 'Mapa de Regiões da Grécia Antiga';
+          body.innerHTML = `
+            <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-3">
+              ${Object.values(REGIONS_DATA).map((r) => {
+                const isCurrent = this.engine && this.engine.currentRegionId === r.id;
+                return `
+                  <div class="rounded-xl p-3.5 border ${isCurrent ? 'border-amber-300 bg-amber-950/25' : 'border-stone-700 bg-black/35'} flex flex-col justify-between gap-2">
+                    <div>
+                      <div class="font-greek text-sm text-amber-200 font-bold">${r.name}</div>
+                      <div class="text-xs text-cyan-300/90">${r.subtitle}</div>
+                      <div class="text-xs text-stone-300 mt-1.5">Pensador: <strong>${r.philosopher ? r.philosopher.name : 'Santuário'}</strong></div>
+                    </div>
+                    <button class="greek-btn small ${isCurrent ? 'accent-emerald' : 'primary'} travel-to-btn" data-reg="${r.id}">
+                      ${isCurrent ? 'Local Atual' : 'Viajar para Região'}
+                    </button>
+                  </div>
+                `;
+              }).join('')}
+            </div>
+          `;
+          body.querySelectorAll('.travel-to-btn').forEach((btn) => {
+            btn.onclick = () => {
+              const targetReg = btn.getAttribute('data-reg');
+              this.closeModal();
+              this.engine.teleportToRegion(targetReg);
+            };
+          });
+        } else if (type === 'saves') {
+          title.textContent = 'Salvar ou Carregar Expedição';
+          body.innerHTML = `
+            <div class="flex flex-col gap-4">
+              <p class="text-sm text-stone-200">
+                Último registro: <strong class="text-amber-300">${this.state.savedAt || 'Nenhum salvamento registrado ainda'}</strong>.
+              </p>
+              <div class="flex flex-wrap gap-3">
+                <button id="modal-do-save" class="greek-btn primary">Salvar Progresso Atual</button>
+                <button id="modal-do-load" class="greek-btn accent-cyan">Carregar Último Salvamento</button>
+              </div>
+            </div>
+          `;
+          document.getElementById('modal-do-save').onclick = async () => {
+            await this.saveGame('Salvamento Manual');
+          };
+          document.getElementById('modal-do-load').onclick = async () => {
+            const ok = await this.loadFromStorage();
+            if (ok) {
+              this.closeModal();
+              this.enterGameWorld(true);
+              this.showToast('Progresso carregado.', 'cyan');
+            } else {
+              this.showToast('Nenhum salvamento encontrado.', 'crimson');
+            }
+          };
+        } else if (type === 'settings') {
+          title.textContent = 'Configurações do Jogo';
+          body.innerHTML = `
+            <div class="grid grid-cols-1 md:grid-cols-2 gap-4 text-sm">
+              <div class="rounded-xl p-4 bg-black/35 border border-amber-300/25 flex flex-col gap-3">
+                <div class="font-greek text-amber-300 text-xs font-bold">ÁUDIO E TRILHA</div>
+                <label class="flex flex-col gap-1 text-xs">
+                  <span>Volume Geral: ${Math.round(this.settings.masterVolume * 100)}%</span>
+                  <input id="set-vol-master" type="range" min="0" max="1" step="0.05" value="${this.settings.masterVolume}">
+                </label>
+                <label class="flex flex-col gap-1 text-xs">
+                  <span>Música Instrumental: ${Math.round(this.settings.musicVolume * 100)}%</span>
+                  <input id="set-vol-music" type="range" min="0" max="1" step="0.05" value="${this.settings.musicVolume}">
+                </label>
+                <label class="flex flex-col gap-1 text-xs">
+                  <span>Sons Ambientes: ${Math.round(this.settings.ambientVolume * 100)}%</span>
+                  <input id="set-vol-ambient" type="range" min="0" max="1" step="0.05" value="${this.settings.ambientVolume}">
+                </label>
+              </div>
+
+              <div class="rounded-xl p-4 bg-black/35 border border-amber-300/25 flex flex-col gap-3">
+                <div class="font-greek text-cyan-300 text-xs font-bold">GRÁFICOS, CÂMERA E ACESSIBILIDADE</div>
+                <label class="flex flex-col gap-1 text-xs">
+                  <span>Qualidade Gráfica</span>
+                  <select id="set-quality" class="bg-slate-900 border border-amber-300/30 rounded p-2 text-stone-100">
+                    <option value="alta" ${this.settings.graphicsQuality === 'alta' ? 'selected' : ''}>Alta (Sombras Suaves)</option>
+                    <option value="media" ${this.settings.graphicsQuality === 'media' ? 'selected' : ''}>Média (Desempenho Equilibrado)</option>
+                  </select>
+                </label>
+                <label class="flex flex-col gap-1 text-xs">
+                  <span>Resolução / Escala de Renderização</span>
+                  <select id="set-res" class="bg-slate-900 border border-amber-300/30 rounded p-2 text-stone-100">
+                    <option value="1" ${this.settings.resolutionScale === 1 ? 'selected' : ''}>Nativa (100%)</option>
+                    <option value="0.75" ${this.settings.resolutionScale === 0.75 ? 'selected' : ''}>Econômica (75%)</option>
+                  </select>
+                </label>
+                <label class="flex flex-col gap-1 text-xs">
+                  <span>Sensibilidade da Câmera: ${this.settings.camSensitivity.toFixed(1)}x</span>
+                  <input id="set-camsens" type="range" min="0.4" max="2.2" step="0.1" value="${this.settings.camSensitivity}">
+                </label>
+                <label class="flex items-center gap-2 text-xs cursor-pointer">
+                  <input id="set-subtitles" type="checkbox" ${this.settings.subtitles ? 'checked' : ''}>
+                  <span>Legendas e falas na tela</span>
+                </label>
+              </div>
+            </div>
+          `;
+
+          document.getElementById('set-vol-master').oninput = (e) => {
+            this.settings.masterVolume = parseFloat(e.target.value);
+            this.sound.volumes.master = this.settings.masterVolume;
+            this.sound.applyVolumes();
+          };
+          document.getElementById('set-vol-music').oninput = (e) => {
+            this.settings.musicVolume = parseFloat(e.target.value);
+            this.sound.volumes.music = this.settings.musicVolume;
+            this.sound.applyVolumes();
+          };
+          document.getElementById('set-vol-ambient').oninput = (e) => {
+            this.settings.ambientVolume = parseFloat(e.target.value);
+            this.sound.volumes.ambient = this.settings.ambientVolume;
+            this.sound.applyVolumes();
+          };
+          document.getElementById('set-quality').onchange = (e) => {
+            this.settings.graphicsQuality = e.target.value;
+            if (this.engine && this.engine.renderer) {
+              this.engine.renderer.shadowMap.enabled = e.target.value === 'alta';
+            }
+          };
+          document.getElementById('set-res').onchange = (e) => {
+            this.settings.resolutionScale = parseFloat(e.target.value);
+            if (this.engine && this.engine.renderer) {
+              this.engine.renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, 2) * this.settings.resolutionScale);
+            }
+          };
+          document.getElementById('set-camsens').oninput = (e) => {
+            this.settings.camSensitivity = parseFloat(e.target.value);
+          };
+          document.getElementById('set-subtitles').onchange = (e) => {
+            this.settings.subtitles = e.target.checked;
+            if (!this.settings.subtitles) this.subtitlesBar.classList.remove('visible');
+          };
+        } else if (type === 'credits') {
+          title.textContent = 'Diário de Desenvolvimento & Créditos';
+          body.innerHTML = `
+            <div class="flex flex-col gap-3 text-sm text-stone-200 leading-relaxed">
+              <p><strong class="font-greek text-amber-300">ARCHÉ: A ORIGEM DE TUDO</strong> — Jogo 3D de aventura, exploração e filosofia pré-socrática desenvolvido em Three.js, HTML5 e áudio procedural Web Audio.</p>
+              <p><strong class="text-amber-200">Nota histórica e narrativa:</strong> As teorias dos pré-socráticos (Tales, Anaximandro, Anaxímenes, Xenófanes, Heráclito, Parmênides, Zenão, Pitágoras, Empédocles, Anaxágoras, Leucipo e Demócrito) são apresentadas com fidelidade conceitual em uma aventura ficcional.</p>
+              <p class="text-xs text-stone-400">Recursos gerados proceduralmente sem dependências pagas externas.</p>
+            </div>
+          `;
+        } else if (type === 'pause') {
+          title.textContent = 'Jogo Pausado';
+          body.innerHTML = `
+            <div class="flex flex-col gap-3 max-w-sm mx-auto w-full">
+              <button id="pause-resume" class="greek-btn primary">Continuar Jogando</button>
+              <button id="pause-save" class="greek-btn accent-emerald">Salvar Progresso</button>
+              <button id="pause-journal" class="greek-btn accent-cyan">Abrir Diário Filosófico</button>
+              <button id="pause-settings" class="greek-btn">Configurações</button>
+              <button id="pause-menu" class="greek-btn">Voltar ao Menu Principal</button>
+            </div>
+          `;
+          document.getElementById('pause-resume').onclick = () => this.closeModal();
+          document.getElementById('pause-save').onclick = () => this.saveGame('Salvamento Manual');
+          document.getElementById('pause-journal').onclick = () => this.openModal('journal');
+          document.getElementById('pause-settings').onclick = () => this.openModal('settings');
+          document.getElementById('pause-menu').onclick = () => this.returnToMainMenu();
+        }
+      }
+
+      closeModal() {
+        this.sound.playSfx('close');
+        this.modalOverlay.classList.add('hidden');
+        this.activeModalType = null;
+        this.paused = false;
+      }
+
+      refreshHUD() {
+        const reg = REGIONS_DATA[this.engine ? this.engine.currentRegionId : this.state.region] || REGIONS_DATA.mileto;
+        const level = Math.floor(this.state.xp / 100) + 1;
+
+        document.getElementById('hud-region-name').textContent = reg.name;
+        document.getElementById('hud-player-stats').textContent = `Nv. ${level} • ${this.state.xp} XP • ${this.state.wisdom} Sabedoria`;
+        document.getElementById('minimap-region-sub').textContent = reg.subtitle;
+        document.getElementById('minimap-hint').textContent = reg.hint;
+
+        const activeQuest = this.state.quests.find((q) => !q.completed) || this.state.quests[this.state.quests.length - 1];
+        if (activeQuest) {
+          document.getElementById('hud-quest-title').textContent = `Missão: ${activeQuest.title}`;
+          document.getElementById('hud-quest-objective').textContent = activeQuest.objective;
+          const pct = Math.min(100, Math.round((activeQuest.steps / activeQuest.maxSteps) * 100));
+          document.getElementById('hud-quest-progress-bar').style.width = `${pct}%`;
+        }
+      }
+
+      updateHUDStatus(pos, isSwimming) {
+        const swimBadge = document.getElementById('hud-swim-badge');
+        swimBadge.classList.toggle('hidden', !isSwimming);
+
+        const ctx = this.minimapCtx;
+        const w = this.minimapCanvas.width;
+        const h = this.minimapCanvas.height;
+        const cx = w / 2;
+        const cy = h / 2;
+        const range = 52;
+        const scale = (w / 2 - 12) / range;
+
+        ctx.clearRect(0, 0, w, h);
+
+        ctx.fillStyle = 'rgba(7, 13, 26, 0.94)';
+        ctx.fillRect(0, 0, w, h);
+
+        ctx.strokeStyle = 'rgba(230, 184, 92, 0.22)';
+        ctx.lineWidth = 1;
+        ctx.beginPath();
+        ctx.arc(cx, cy, (w / 2) - 8, 0, Math.PI * 2);
+        ctx.stroke();
+
+        ctx.beginPath();
+        ctx.arc(cx, cy, (w / 4) - 4, 0, Math.PI * 2);
+        ctx.stroke();
+
+        ctx.fillStyle = '#ffd43b';
+        ctx.font = 'bold 9px Cinzel, serif';
+        ctx.textAlign = 'center';
+        ctx.fillText('N', cx, 11);
+
+        const toRadarX = (wx) => cx + (wx - pos.x) * scale;
+        const toRadarY = (wz) => cy + (wz - pos.z) * scale;
+
+        Object.values(REGIONS_DATA).forEach((r) => {
+          const dx = r.travelPoint.x - pos.x;
+          const dz = r.travelPoint.z - pos.z;
+          const dist = Math.hypot(dx, dz);
+          if (dist > 18) {
+            const ang = Math.atan2(dz, dx);
+            const edgeR = (w / 2) - 14;
+            const bx = cx + Math.cos(ang) * edgeR;
+            const by = cy + Math.sin(ang) * edgeR;
+            ctx.fillStyle = r.accentColor;
+            ctx.beginPath();
+            ctx.arc(bx, by, 2.3, 0, Math.PI * 2);
+            ctx.fill();
+          }
+        });
+
+        if (this.engine && this.engine.interactables) {
+          ctx.font = '600 8px Inter, sans-serif';
+          this.engine.interactables.forEach((item) => {
+            if (item.kind === 'collectible' && this.state.inventory.includes(item.data.itemId)) return;
+            const rx = toRadarX(item.pos.x);
+            const ry = toRadarY(item.pos.z);
+            if (rx < 8 || rx > w - 8 || ry < 12 || ry > h - 8) return;
+
+            if (item.kind === 'npc' || item.kind === 'villager') {
+              ctx.fillStyle = '#38bdf8';
+              ctx.beginPath();
+              ctx.arc(rx, ry, 3.6, 0, Math.PI * 2);
+              ctx.fill();
+              const shortTag = item.data.philosopher
+                ? item.data.philosopher.name.split(' ')[0]
+                : 'Morador';
+              ctx.fillStyle = '#bae6fd';
+              ctx.fillText(shortTag, rx, ry - 5);
+            } else if (item.kind === 'puzzle') {
+              ctx.fillStyle = '#fbbf24';
+              ctx.beginPath();
+              ctx.arc(rx, ry, 3.8, 0, Math.PI * 2);
+              ctx.fill();
+              ctx.fillStyle = '#fde68a';
+              ctx.fillText('Enigma', rx, ry - 5);
+            } else if (item.kind === 'collectible') {
+              ctx.fillStyle = '#34d399';
+              ctx.save();
+              ctx.translate(rx, ry);
+              ctx.rotate(Math.PI / 4);
+              ctx.fillRect(-2.6, -2.6, 5.2, 5.2);
+              ctx.restore();
+              ctx.fillStyle = '#a7f3d0';
+              ctx.fillText('Item', rx, ry - 5);
+            }
+          });
+        }
+
+        const yaw = this.engine ? this.engine.playerYaw : Math.PI;
+        ctx.save();
+        ctx.translate(cx, cy);
+        ctx.rotate(-yaw + Math.PI);
+        ctx.fillStyle = '#ffffff';
+        ctx.strokeStyle = '#e6b85c';
+        ctx.lineWidth = 1.4;
+        ctx.beginPath();
+        ctx.moveTo(0, -6);
+        ctx.lineTo(4.5, 4.5);
+        ctx.lineTo(0, 2);
+        ctx.lineTo(-4.5, 4.5);
+        ctx.closePath();
+        ctx.fill();
+        ctx.stroke();
+        ctx.restore();
+      }
+
+      loop() {
+        const stepFrame = () => {
+          this.engine.render();
+          requestAnimationFrame(stepFrame);
+        };
+        requestAnimationFrame(stepFrame);
+      }
+    }
+
+    window.addEventListener('DOMContentLoaded', () => {
+      window.archeGame = new GameController();
+    });
+  </script>
+</body>
+</html>
